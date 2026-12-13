@@ -14,10 +14,21 @@
  * The result is exposed as window.TabYTPlayer for layout.js and content.js.
  */
 (() => {
+  const MODULE = "player";
   if (window.TabYTPlayer) return;
 
-  const api = globalThis.browser || globalThis.chrome;
-  const SETTINGS_KEY = "tabyt:settings";
+  const bootApi = window.TabYTBoot;
+  const C = window.TabYTCore;
+  if (!C || typeof C.SETTINGS_KEY !== "string") {
+    const reason = "TabYTCore not ready — load lib/core.js before player.js";
+    if (bootApi) bootApi.message(MODULE, "FAIL", reason);
+    else console.error("[TabYT boot] player FAIL:", reason);
+    return;
+  }
+  const api = C.extensionApi ? C.extensionApi() : globalThis.browser || globalThis.chrome;
+  const SETTINGS_KEY = C.SETTINGS_KEY;
+
+  try {
   const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75, 0.5];
   const BAR_IDLE_MS = 3000;
 
@@ -29,6 +40,23 @@
   let uiTimer = 0;
   let rebindTimer = 0;
   let barIdleTimer = 0;
+  let injectionTimer = 0;
+  let extensionRetired = false;
+
+  function retireIfExtensionGone() {
+    if (extensionRetired) return true;
+    if (C.extensionAlive(api)) return false;
+    extensionRetired = true;
+    clearInterval(rebindTimer);
+    clearInterval(uiTimer);
+    clearTimeout(barIdleTimer);
+    clearTimeout(injectionTimer);
+    rebindTimer = 0;
+    uiTimer = 0;
+    barIdleTimer = 0;
+    injectionTimer = 0;
+    return true;
+  }
 
   /* ---------------------------------------------------------------- */
   /* Shadow DOM helpers                                               */
@@ -54,31 +82,36 @@
   let scopeCache = null;
   let scopeStamp = 0;
 
+  /*
+   * Only the player hosts. Walking the document (or ytd-app / ytd-watch-flexy)
+   * calls into every comment and recommendation node and stalls the tab.
+   */
   function collectScopes() {
     const scopes = [document];
-    const hosts = document.querySelectorAll("ytd-player, #movie_player, ytd-watch-flexy, ytd-app");
-    for (const host of hosts) {
+    const queue = Array.from(document.querySelectorAll("ytd-player, #movie_player"));
+    const seenHosts = new Set();
+    let budget = 24;
+    while (queue.length && budget > 0) {
+      const host = queue.shift();
+      if (!host || seenHosts.has(host)) continue;
+      seenHosts.add(host);
+      budget -= 1;
       const root = shadowOf(host);
-      if (root && scopes.indexOf(root) === -1) scopes.push(root);
+      if (!root || scopes.indexOf(root) !== -1) continue;
+      scopes.push(root);
+      let inner = [];
+      try {
+        inner = root.querySelectorAll("ytd-player, #movie_player, .html5-video-player");
+      } catch (_error) { /* detached root */ }
+      for (const node of inner) queue.push(node);
     }
-    const nested = [];
-    for (const scope of scopes) {
-      if (scope === document) continue;
-      const all = scope.querySelectorAll("*");
-      for (const node of all) {
-        if (node.shadowRoot && scopes.indexOf(node.shadowRoot) === -1 &&
-            nested.indexOf(node.shadowRoot) === -1) {
-          nested.push(node.shadowRoot);
-        }
-      }
-    }
-    return scopes.concat(nested);
+    return scopes;
   }
 
   function playerScopes() {
     const now = Date.now();
     /* At document_start no player roots exist yet; keep probing until they do. */
-    if (!scopeCache || scopeCache.length <= 1 || now - scopeStamp > 1500) {
+    if (!scopeCache || scopeCache.length <= 1 || now - scopeStamp > 12000) {
       scopeCache = collectScopes();
       scopeStamp = now;
     }
@@ -130,9 +163,11 @@
   /* ---------------------------------------------------------------- */
 
   function getVideo() {
+    if (boundVideo && boundVideo.isConnected) return boundVideo;
     return document.querySelector("video.html5-main-video") ||
       document.querySelector("video.video-stream") ||
-      query("video");
+      document.querySelector("#movie_player video") ||
+      query("video.html5-main-video");
   }
 
   function getPlayerBox() {
@@ -142,12 +177,8 @@
   }
 
   function isFullscreen() {
-    return Boolean(
-      document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.querySelector("ytd-watch-flexy[fullscreen]") ||
-      document.querySelector("#movie_player[fullscreen]")
-    );
+    const dom = window.TabYTDom;
+    return dom && dom.isWatchFullscreen ? dom.isWatchFullscreen() : false;
   }
 
   function isTheater() {
@@ -191,6 +222,19 @@
   /* State                                                            */
   /* ---------------------------------------------------------------- */
 
+  let chromeFlags = { at: 0, quality: "", captions: false };
+
+  function readChromeFlags() {
+    const now = Date.now();
+    if (now - chromeFlags.at < 4000) return chromeFlags;
+    chromeFlags = {
+      at: now,
+      quality: currentQuality(),
+      captions: Boolean(query(".ytp-subtitles-button[aria-pressed='true']"))
+    };
+    return chromeFlags;
+  }
+
   function getState() {
     const video = getVideo();
     const currentTime = video && Number.isFinite(video.currentTime) ? video.currentTime : 0;
@@ -213,8 +257,8 @@
       volume: video ? Number(video.volume) : 1,
       muted: Boolean(video && video.muted),
       playbackRate: video ? Number(video.playbackRate) || 1 : 1,
-      quality: currentQuality(),
-      captions: Boolean(query(".ytp-subtitles-button[aria-pressed='true']")),
+      quality: readChromeFlags().quality,
+      captions: readChromeFlags().captions,
       fullscreen: isFullscreen(),
       theater: isTheater(),
       live: Boolean(video && video.duration === Infinity),
@@ -430,6 +474,314 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* Advanced playback (keyboard, loop, auto-skip, prefs)             */
+  /* ---------------------------------------------------------------- */
+
+  const PLAYBACK_PREFS_KEY = "tabyt:playback";
+  const FRAME_STEP = 1 / 30;
+  let playerAutoSkip = false;
+  let playerRememberPlayback = true;
+  let playerKeyboard = true;
+  let playbackPrefsCache = null;
+  let loopA = null;
+  let loopB = null;
+  let lastSkipKey = "";
+  let helpNode = null;
+
+  function playerVideoId() {
+    try {
+      const url = new URL(location.href);
+      const id = url.searchParams.get("v") || "";
+      if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) return id;
+    } catch (_error) { /* fall through */ }
+    const flexy = document.querySelector("ytd-watch-flexy[video-id]");
+    const id = (flexy && flexy.getAttribute("video-id")) || "";
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : "";
+  }
+
+  function readSkipSegments() {
+    const raw = document.documentElement && document.documentElement.getAttribute("data-tabyt-skips");
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      const id = playerVideoId();
+      if (id && parsed.videoId && parsed.videoId !== id) return [];
+      if (!Array.isArray(parsed.segments)) return [];
+      return parsed.segments.filter((segment) => {
+        const start = Number(segment && segment.start);
+        const end = Number(segment && segment.end);
+        return Number.isFinite(start) && Number.isFinite(end) && end > start;
+      });
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  function applyPlayerFeatures(raw) {
+    const settings = enabledSettings(raw);
+    playerAutoSkip = Boolean(settings && settings.playerAutoSkip);
+    playerRememberPlayback = !settings || settings.playerRememberPlayback !== false;
+    playerKeyboard = !settings || settings.playerKeyboard !== false;
+  }
+
+  function normalizePlaybackPrefs(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const volume = Number(raw.volume);
+    const playbackRate = Number(raw.playbackRate);
+    const prefs = {};
+    if (Number.isFinite(volume)) prefs.volume = Math.min(1, Math.max(0, volume));
+    if (Number.isFinite(playbackRate)) {
+      prefs.playbackRate = Math.min(2, Math.max(0.25, playbackRate));
+    }
+    if (typeof raw.muted === "boolean") prefs.muted = raw.muted;
+    return Object.keys(prefs).length ? prefs : null;
+  }
+
+  function readPlaybackPrefsSession() {
+    try {
+      if (typeof sessionStorage === "undefined") return null;
+      const raw = sessionStorage.getItem(PLAYBACK_PREFS_KEY);
+      if (!raw) return null;
+      return normalizePlaybackPrefs(JSON.parse(raw));
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  function writePlaybackPrefsSession(payload) {
+    const normalized = normalizePlaybackPrefs(payload);
+    if (!normalized) return;
+    playbackPrefsCache = normalized;
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.setItem(PLAYBACK_PREFS_KEY, JSON.stringify(normalized));
+      }
+    } catch (_error) {
+      /* quota / private mode — in-memory cache still applies this navigation. */
+    }
+  }
+
+  function primePlaybackPrefs() {
+    if (!playerRememberPlayback) return;
+    if (!playbackPrefsCache) {
+      const session = readPlaybackPrefsSession();
+      if (session) playbackPrefsCache = session;
+    }
+    if (retireIfExtensionGone() || !api.storage || !api.storage.local) return;
+    try {
+      api.storage.local.get(PLAYBACK_PREFS_KEY).then((result) => {
+        if (retireIfExtensionGone()) return;
+        const prefs = result && result[PLAYBACK_PREFS_KEY];
+        const normalized = normalizePlaybackPrefs(prefs);
+        if (!normalized) return;
+        writePlaybackPrefsSession(normalized);
+        const video = getVideo();
+        if (video) applyPlaybackPrefs(video);
+      }).catch(() => {});
+    } catch (_error) {
+      /* Extension reloaded while this tab kept the old content script. */
+    }
+  }
+
+  /*
+   * Apply without setVolume() so we never unmute while restoring a muted level.
+   * Runs synchronously on bind and on loadstart before autoplay can blast 100%.
+   */
+  function applyPlaybackPrefs(video) {
+    if (!video || !playerRememberPlayback) return;
+    const prefs = playbackPrefsCache || readPlaybackPrefsSession();
+    if (!prefs) return;
+    if (!playbackPrefsCache) playbackPrefsCache = prefs;
+    try {
+      if (Number.isFinite(prefs.volume)) video.volume = prefs.volume;
+      if (Number.isFinite(prefs.playbackRate)) video.playbackRate = prefs.playbackRate;
+      if (typeof prefs.muted === "boolean") video.muted = prefs.muted;
+    } catch (_error) {
+      /* ignore */
+    }
+  }
+
+  function loadPlaybackPrefs() {
+    if (!playerRememberPlayback) return;
+    const video = getVideo();
+    if (video) applyPlaybackPrefs(video);
+    primePlaybackPrefs();
+  }
+
+  function savePlaybackPrefs() {
+    if (!playerRememberPlayback) return;
+    const video = getVideo();
+    if (!video) return;
+    const payload = {
+      volume: Number(video.volume) || 0,
+      playbackRate: Number(video.playbackRate) || 1,
+      muted: Boolean(video.muted)
+    };
+    writePlaybackPrefsSession(payload);
+    if (retireIfExtensionGone() || !api.storage || !api.storage.local) return;
+    try {
+      api.storage.local.set({ [PLAYBACK_PREFS_KEY]: payload }).catch(() => {});
+    } catch (_error) {
+      /* Extension context invalidated. */
+    }
+  }
+
+  function onPlaybackTick() {
+    const video = getVideo();
+    if (!video || video.paused || !Number.isFinite(video.currentTime)) return;
+    const time = video.currentTime;
+    if (playerAutoSkip) {
+      const segments = readSkipSegments();
+      for (let i = 0; i < segments.length; i += 1) {
+        const start = Number(segments[i].start);
+        const end = Number(segments[i].end);
+        if (time >= start + 0.05 && time < end - 0.15) {
+          const key = start + ":" + end;
+          if (lastSkipKey === key) continue;
+          lastSkipKey = key;
+          seekTo(end);
+          return;
+        }
+      }
+      lastSkipKey = "";
+    }
+    if (loopA !== null && loopB !== null && loopB > loopA + 0.2 && time >= loopB - 0.05) {
+      seekTo(loopA);
+    }
+  }
+
+  function clearLoop() {
+    loopA = null;
+    loopB = null;
+    updateBar();
+  }
+
+  function setLoopPoint(which) {
+    const video = getVideo();
+    if (!video) return;
+    const time = video.currentTime;
+    if (which === "a") loopA = time;
+    else if (which === "b") loopB = time;
+    if (loopA !== null && loopB !== null && loopB <= loopA) {
+      const swap = loopA;
+      loopA = loopB;
+      loopB = swap;
+    }
+    updateBar();
+  }
+
+  async function togglePictureInPicture() {
+    const video = getVideo();
+    if (!video || !document.pictureInPictureEnabled) return false;
+    try {
+      if (document.pictureInPictureElement === video) {
+        await document.exitPictureInPicture();
+      } else {
+        await video.requestPictureInPicture();
+      }
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function frameStep(delta) {
+    const video = getVideo();
+    if (!video) return;
+    seekTo(video.currentTime + (Number(delta) || 0) * FRAME_STEP);
+  }
+
+  function typingInPage() {
+    const node = document.activeElement;
+    if (!node) return false;
+    const tag = node.tagName || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (node.isContentEditable) return true;
+    return Boolean(node.closest && node.closest("#comment-dialog, ytd-commentbox"));
+  }
+
+  function toggleHelp() {
+    const box = getPlayerBox();
+    if (!box) return;
+    if (helpNode && helpNode.isConnected) {
+      helpNode.remove();
+      helpNode = null;
+      helpVisible = false;
+      return;
+    }
+    helpNode = document.createElement("div");
+    helpNode.className = "tabyt-pc-help";
+    helpNode.setAttribute("role", "dialog");
+    helpNode.innerHTML =
+      "<p><strong>TabYT player</strong></p>" +
+      "<p>K play/pause · J −10s · L +10s · ←/→ ±5s</p>" +
+      "<p>M mute · F fullscreen · T theater · C captions · I PiP</p>" +
+      "<p>&lt; &gt; speed · , . frame step · ? close this panel</p>" +
+      "<p>A / B loop markers on the bar · × clears the loop</p>";
+    box.appendChild(helpNode);
+    helpVisible = true;
+  }
+
+  function onPlayerKeydown(event) {
+    if (!customControls || !playerKeyboard || typingInPage()) return;
+    if (!getVideo()) return;
+    const key = event.key;
+    let handled = false;
+    if (key === " " || key === "k" || key === "K") {
+      event.preventDefault();
+      togglePlay();
+      handled = true;
+    } else if (key === "j" || key === "J") {
+      event.preventDefault();
+      seekBy(-10);
+      handled = true;
+    } else if (key === "l" || key === "L") {
+      event.preventDefault();
+      seekBy(10);
+      handled = true;
+    } else if (key === "ArrowLeft") {
+      event.preventDefault();
+      seekBy(-5);
+      handled = true;
+    } else if (key === "ArrowRight") {
+      event.preventDefault();
+      seekBy(5);
+      handled = true;
+    } else if (key === "m" || key === "M") {
+      toggleMute();
+      handled = true;
+    } else if (key === "f" || key === "F") {
+      toggleFullscreen();
+      handled = true;
+    } else if (key === "t" || key === "T") {
+      toggleTheater();
+      handled = true;
+    } else if (key === "c" || key === "C") {
+      toggleCaptions();
+      handled = true;
+    } else if (key === "i" || key === "I") {
+      event.preventDefault();
+      togglePictureInPicture();
+      handled = true;
+    } else if (key === "," || key === "<") {
+      event.preventDefault();
+      frameStep(-1);
+      handled = true;
+    } else if (key === "." || key === ">") {
+      event.preventDefault();
+      frameStep(1);
+      handled = true;
+    } else if (key === "?") {
+      toggleHelp();
+      handled = true;
+    }
+    if (handled) {
+      updateBar();
+      wakeBar();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
   /* Custom control bar (opt-in)                                      */
   /* ---------------------------------------------------------------- */
 
@@ -475,15 +827,21 @@
     armBarIdle();
   }
 
+  let pointerRaf = 0;
+
   function pointerOnPlayer(event) {
-    if (!customControls || !bar) return;
-    const box = getPlayerBox();
-    if (!box || !box.isConnected) return;
-    const rect = box.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) return;
-    wakeBar();
+    if (!customControls || !bar || pointerRaf) return;
+    const x = event.clientX;
+    const y = event.clientY;
+    pointerRaf = requestAnimationFrame(() => {
+      pointerRaf = 0;
+      const box = getPlayerBox();
+      if (!box || !box.isConnected) return;
+      const rect = box.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+      wakeBar();
+    });
   }
 
   /* A stale bar is one left behind by a replaced player after a video reload. */
@@ -522,10 +880,26 @@
     const progress = document.createElement("div");
     progress.className = "tabyt-pc-progress";
     progress.innerHTML =
+      '<div class="tabyt-pc-loop"></div>' +
       '<div class="tabyt-pc-buffered"></div>' +
       '<div class="tabyt-pc-played"></div>' +
+      '<div class="tabyt-pc-hint" hidden></div>' +
       '<div class="tabyt-pc-knob"></div>';
     progress.title = "Seek";
+    const showSeekHint = (event) => {
+      const state = getState();
+      if (!state.duration || !barRefs || !barRefs.hint) return;
+      const rect = progress.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const target = ratio * state.duration;
+      barRefs.hint.hidden = false;
+      barRefs.hint.textContent = fmtTime(target);
+      barRefs.hint.style.left = (ratio * 100) + "%";
+    };
+    progress.addEventListener("pointermove", showSeekHint);
+    progress.addEventListener("pointerleave", () => {
+      if (barRefs && barRefs.hint) barRefs.hint.hidden = true;
+    });
     progress.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -541,6 +915,9 @@
     const playBtn = button("play", "▶", "Play / pause");
     const backBtn = button("back", "−10", "Back 10 seconds");
     const fwdBtn = button("forward", "+10", "Forward 10 seconds");
+    const loopABtn = button("loop-a", "A", "Set loop start");
+    const loopBBtn = button("loop-b", "B", "Set loop end");
+    const loopClearBtn = button("loop-clear", "×", "Clear A–B loop");
     const time = document.createElement("span");
     time.className = "tabyt-pc-time";
     const spacer = document.createElement("span");
@@ -562,7 +939,7 @@
     const theaterBtn = button("theater", "▭", "Theater mode");
     const fullBtn = button("fullscreen", "⛶", "Fullscreen");
 
-    row.append(playBtn, backBtn, fwdBtn, time, spacer, muteBtn, volume,
+    row.append(playBtn, backBtn, fwdBtn, loopABtn, loopBBtn, loopClearBtn, time, spacer, muteBtn, volume,
       speedBtn, qualityBtn, ccBtn, audioBtn, theaterBtn, fullBtn);
     root.append(progress, row);
 
@@ -575,6 +952,9 @@
         case "play": togglePlay(); break;
         case "back": seekBy(-10); break;
         case "forward": seekBy(10); break;
+        case "loop-a": setLoopPoint("a"); break;
+        case "loop-b": setLoopPoint("b"); break;
+        case "loop-clear": clearLoop(); break;
         case "mute": toggleMute(); break;
         case "speed": btn.textContent = cyclePlaybackRate() + "×"; break;
         case "quality": openQualityMenu(); break;
@@ -596,7 +976,11 @@
       time,
       played: progress.querySelector(".tabyt-pc-played"),
       buffered: progress.querySelector(".tabyt-pc-buffered"),
+      loop: progress.querySelector(".tabyt-pc-loop"),
+      hint: progress.querySelector(".tabyt-pc-hint"),
       knob: progress.querySelector(".tabyt-pc-knob"),
+      loopA: loopABtn,
+      loopB: loopBBtn,
       speed: speedBtn,
       quality: qualityBtn,
       cc: ccBtn
@@ -612,13 +996,23 @@
       ensureInjection();
       return;
     }
-    hideNativeControls(true);
     const state = getState();
     const pct = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
     const buf = state.duration > 0 ? (state.buffered / state.duration) * 100 : 0;
     barRefs.played.style.width = pct + "%";
     barRefs.buffered.style.width = Math.min(100, buf) + "%";
     barRefs.knob.style.left = pct + "%";
+    if (barRefs.loop && state.duration > 0 && loopA !== null && loopB !== null && loopB > loopA) {
+      const left = (loopA / state.duration) * 100;
+      const width = ((loopB - loopA) / state.duration) * 100;
+      barRefs.loop.style.left = left + "%";
+      barRefs.loop.style.width = width + "%";
+      barRefs.loop.hidden = false;
+    } else if (barRefs.loop) {
+      barRefs.loop.hidden = true;
+    }
+    if (barRefs.loopA) barRefs.loopA.classList.toggle("tabyt-pc-active", loopA !== null);
+    if (barRefs.loopB) barRefs.loopB.classList.toggle("tabyt-pc-active", loopB !== null);
     barRefs.time.textContent = state.live
       ? `LIVE · ${fmtTime(state.currentTime)}`
       : `${fmtTime(state.currentTime)} / ${fmtTime(state.duration)}`;
@@ -644,7 +1038,7 @@
             if (node.style.getPropertyValue("display") === "none" &&
                 node.style.getPropertyPriority("display") === "important") continue;
             node.style.setProperty("display", "none", "important");
-          } else if (node.style.getPropertyValue("display") === "none") {
+          } else {
             node.style.removeProperty("display");
           }
         } catch (_error) {
@@ -654,6 +1048,11 @@
     }
   }
 
+  function syncNativeChrome() {
+    if (customControls) hideNativeControls(true);
+    else hideNativeControls(false);
+  }
+
   function removeBar() {
     clearTimeout(barIdleTimer);
     if (bar) bar.remove();
@@ -661,7 +1060,7 @@
     barRefs = null;
     removeDuplicateBars();
     document.documentElement.classList.remove("tabyt-custom-controls");
-    hideNativeControls(false);
+    syncNativeChrome();
   }
 
   /*
@@ -686,16 +1085,35 @@
     buildBar();
   }
 
+  function syncBarTimer() {
+    clearInterval(uiTimer);
+    uiTimer = 0;
+    if (retireIfExtensionGone() || !customControls) return;
+    uiTimer = setInterval(() => {
+      if (retireIfExtensionGone() || !customControls) {
+        syncBarTimer();
+        return;
+      }
+      updateBar();
+    }, 1000);
+  }
+
   function setCustomControls(enabled) {
     const next = Boolean(enabled);
-    if (next === customControls) return;
+    if (next === customControls) {
+      syncBarTimer();
+      return;
+    }
     customControls = next;
     if (!next) {
       removeBar();
+      syncNativeChrome();
+      syncBarTimer();
       return;
     }
-    hideNativeControls(true);
     ensureInjection();
+    syncNativeChrome();
+    syncBarTimer();
   }
 
   /*
@@ -720,15 +1138,23 @@
   }
 
   function loadSetting() {
-    if (!api.storage || !api.storage.local) {
+    if (retireIfExtensionGone() || !api.storage || !api.storage.local) {
       setCustomControls(true);
       return;
     }
-    api.storage.local.get(SETTINGS_KEY).then((result) => {
-      const settings = result && result[SETTINGS_KEY];
-      saveEarly(settings);
-      setCustomControls(enabledFrom(settings));
-    }).catch(() => setCustomControls(true));
+    try {
+      api.storage.local.get(SETTINGS_KEY).then((result) => {
+        if (retireIfExtensionGone()) return;
+        const settings = result && result[SETTINGS_KEY];
+        saveEarly(settings);
+        applyPlayerFeatures(settings);
+        primePlaybackPrefs();
+        setCustomControls(enabledFrom(settings));
+        rebind();
+      }).catch(() => setCustomControls(true));
+    } catch (_error) {
+      setCustomControls(true);
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -739,20 +1165,36 @@
     if (!video || boundVideo === video) return;
     if (boundVideo) {
       for (const name of ["timeupdate", "play", "pause", "ended", "volumechange",
-        "ratechange", "loadedmetadata", "durationchange"]) {
+        "ratechange", "loadedmetadata", "durationchange", "loadstart", "emptied"]) {
         const handler = boundVideo.__tabytPlayerHandler && boundVideo.__tabytPlayerHandler[name];
         if (handler) boundVideo.removeEventListener(name, handler);
       }
     }
     boundVideo = video;
+    applyPlaybackPrefs(video);
     const handlers = {
-      timeupdate: () => emit("timeupdate", getState()),
+      timeupdate: () => {
+        onPlaybackTick();
+      },
       play: () => emit("statechange", getState()),
       pause: () => emit("statechange", getState()),
       ended: () => emit("ended", getState()),
-      volumechange: () => emit("volumechange", getState()),
-      ratechange: () => emit("ratechange", getState()),
-      loadedmetadata: () => { emit("ready", getState()); updateBar(); },
+      volumechange: () => {
+        savePlaybackPrefs();
+        emit("volumechange", getState());
+      },
+      ratechange: () => {
+        savePlaybackPrefs();
+        emit("ratechange", getState());
+      },
+      loadstart: () => applyPlaybackPrefs(video),
+      emptied: () => applyPlaybackPrefs(video),
+      loadedmetadata: () => {
+        applyPlaybackPrefs(video);
+        emit("ready", getState());
+        loadPlaybackPrefs();
+        updateBar();
+      },
       durationchange: () => emit("statechange", getState())
     };
     video.__tabytPlayerHandler = handlers;
@@ -766,7 +1208,12 @@
   function rebind() {
     const video = getVideo();
     if (video) bindVideo(video);
-    if (customControls) ensureInjection();
+    if (!customControls) {
+      syncNativeChrome();
+      return;
+    }
+    if (!barIsHealthy()) ensureInjection();
+    syncNativeChrome();
   }
 
   function start() {
@@ -774,19 +1221,25 @@
     const core = window.TabYTCore;
     const early = core && core.readEarlySettings ? core.readEarlySettings() : null;
     if (core && core.applyEarlyClasses) core.applyEarlyClasses(early || core.DEFAULT_SETTINGS);
-    if (early) setCustomControls(enabledFrom(early));
-    if (customControls) hideNativeControls(true);
+    if (early) {
+      applyPlayerFeatures(early);
+      setCustomControls(enabledFrom(early));
+    }
+    primePlaybackPrefs();
+    syncNativeChrome();
     loadSetting();
     rebind();
 
-    rebindTimer = setInterval(rebind, 1000);
-    // Poll the bar a little less often: updates only change text/widths and the
-    // custom bar auto-hides via CSS, so 500ms keeps it in sync without extra churn.
-    uiTimer = setInterval(updateBar, 500);
+    rebindTimer = setInterval(() => {
+      if (retireIfExtensionGone()) return;
+      rebind();
+    }, 4000);
+    syncBarTimer();
 
     // Capture phase reaches YouTube's player even through its shadow roots.
     document.addEventListener("mousemove", pointerOnPlayer, true);
     document.addEventListener("pointerdown", pointerOnPlayer, true);
+    document.addEventListener("keydown", onPlayerKeydown, true);
 
     /*
      * A direct video reload can replace the <video> or the whole player without
@@ -794,43 +1247,63 @@
      * the work is debounced and ensureInjection() is idempotent, so no duplicate
      * bars or listeners are created.
      */
-    let injectionTimer = 0;
     const scheduleInjection = () => {
+      if (retireIfExtensionGone()) return;
       clearTimeout(injectionTimer);
       injectionTimer = setTimeout(() => {
+        if (retireIfExtensionGone()) return;
         invalidateScopes();
         rebind();
-        hideNativeControls(true);
+        syncNativeChrome();
       }, 80);
     };
     for (const type of ["loadstart", "emptied", "loadedmetadata", "canplay"]) {
       document.addEventListener(type, scheduleInjection, true);
     }
 
-    document.addEventListener("yt-navigate-finish", () => setTimeout(() => {
-      removeBar();
-      boundVideo = null;
-      invalidateScopes();
-      rebind();
-      if (customControls) hideNativeControls(true);
-    }, 300));
+    if (C.onRouteChanged) {
+      C.onRouteChanged(() => {
+        invalidateScopes();
+        const navVideo = getVideo();
+        if (navVideo) applyPlaybackPrefs(navVideo);
+        if (customControls) removeBar();
+        boundVideo = null;
+        clearLoop();
+        lastSkipKey = "";
+        if (helpNode) {
+          try { helpNode.remove(); } catch (_error) { /* gone */ }
+          helpNode = null;
+        }
+        rebind();
+        syncNativeChrome();
+      });
+    }
 
     document.addEventListener("fullscreenchange", () => emit("fullscreenchange", getState()));
     document.addEventListener("webkitfullscreenchange", () => emit("fullscreenchange", getState()));
 
     if (api.storage && api.storage.onChanged) {
-      api.storage.onChanged.addListener((changes, area) => {
-        if (area === "local" && changes[SETTINGS_KEY]) {
-          const settings = changes[SETTINGS_KEY].newValue;
-          saveEarly(settings);
-          if (core && core.applyEarlyClasses) core.applyEarlyClasses(enabledSettings(settings));
-          setCustomControls(enabledFrom(settings));
-        }
-      });
+      try {
+        api.storage.onChanged.addListener((changes, area) => {
+          if (retireIfExtensionGone()) return;
+          if (area === "local" && changes[SETTINGS_KEY]) {
+            const settings = changes[SETTINGS_KEY].newValue;
+            saveEarly(settings);
+            applyPlayerFeatures(settings);
+            primePlaybackPrefs();
+            if (core && core.applyEarlyClasses) core.applyEarlyClasses(enabledSettings(settings));
+            setCustomControls(enabledFrom(settings));
+            rebind();
+          }
+        });
+      } catch (_error) {
+        /* Extension context invalidated. */
+      }
     }
 
     if (api.runtime && api.runtime.onMessage) {
       api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (retireIfExtensionGone()) return false;
         if (!message || typeof message.type !== "string") return false;
         const control = {
           PLAYER_PLAY: play,
@@ -885,8 +1358,17 @@
     listMenuOptions,
     getVideo,
     getPlayerBox,
-    setCustomControls
+    setCustomControls,
+    togglePictureInPicture,
+    clearLoop,
+    setLoopPoint
   };
 
   start();
+  if (bootApi) bootApi.message(MODULE, "OK");
+  } catch (error) {
+    const text = error && error.message ? error.message : String(error);
+    if (bootApi) bootApi.message(MODULE, "FAIL", text);
+    else console.error("[TabYT boot] player FAIL:", text);
+  }
 })();

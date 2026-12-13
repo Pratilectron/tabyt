@@ -17,8 +17,8 @@
 
 TabYT watches the memory those tabs cost, closes them without losing your place, and rebuilds the watch page around the player: description, comments, live chat and related videos stay in one rail. No account. No analytics. Nothing leaves your browser except the two lookups you can turn off.
 
-[![tests](https://img.shields.io/badge/tests-33%20passing-blue?style=flat-square&logo=node.js)](test/core.test.mjs)
-[![version](https://img.shields.io/badge/v1.0.56-blue?style=flat-square&logo=github-actions)](https://github.com/Pratilectron/tabyt/commits/main)
+[![tests](https://img.shields.io/badge/tests-34%20passing-blue?style=flat-square&logo=node.js)](test/core.test.mjs)
+[![version](https://img.shields.io/badge/v1.0.84-blue?style=flat-square&logo=github-actions)](https://github.com/Pratilectron/tabyt/commits/main)
 [![license](https://img.shields.io/github/license/Pratilectron/tabyt?style=flat-square&logo=mit&label=License)](LICENSE)
 [![mv3](https://img.shields.io/badge/manifest-v3-blue?style=flat-square&logo=github)](manifests/chrome.json)
 [![chrome](https://img.shields.io/badge/Chrome-121%2B-blue?style=flat-square&logo=googlechrome)](manifests/chrome.json)
@@ -53,13 +53,13 @@ Chrome 121+, Firefox 142+, Brave, Edge. Manifest V3. Plain JavaScript. MIT.
 ### Watch page
 
 - **Player on the left, everything else on the right.** The page itself does not scroll. Each column does.
-- **The video stays the hero.** Title, channel, views and likes sit under the player. The player is rounded, with a soft glow, and it fits the column without adding a scrollbar.
+- **The video stays the hero.** Title, channel, views and likes sit under the player. The player is rounded, with no drop shadow, and it fits the column without adding a scrollbar.
 - **Info is the full description.** Chapters are clickable and carry their thumbnail. Sponsor, intro and other skip ranges are marked on the seek bar and listed in Info. Nothing is skipped for you.
 - **Comments are a real tab.** The composer stays at the top. Under it: the count, Sort by, then the threads. Each author shows their name, a subscriber pill, and a video count after a pipe.
 - **One discussion tab.** In settings, choose whether that tab lists comments or live chat. The label follows the choice.
 - **Other videos and Related** stay in their own tabs.
 - **The divider is yours.** Drag the split, and TabYT remembers the width. Turn remembering off to return to the default. Corner radius and page motion are settings too, and you can pick which tab opens first.
-- **Ambient light from the picture.** A small blurred copy of the current frame sits behind the page. Text and images stay sharp. It pauses while the tab is hidden or the video is paused.
+- **Ambient light is off in v1.0.63.** The page does not copy or blur the current frame. The Settings switch is stored and does not start a glow.
 - **TabYT's control bar.** Seek, play and playback rate, in place of YouTube's bar, until you switch it off.
 
 ### What it refuses to be
@@ -182,6 +182,14 @@ src/
 test/               node tests
 dist/               generated builds (git-ignored)
 ```
+
+## Planning & architecture
+
+- [NEXT-LEVEL.md](NEXT-LEVEL.md) — what to build and what to avoid (performance, youtubei.js, glow).
+- [PLAN.md](PLAN.md) — adoption plan for external projects (ADOPT / BORROW / REJECT) and phased vanilla TabYT work.
+- [APP.md](APP.md) — full feature and behavior reference for vanilla TabYT v1.0.84.
+- [CHANGELOG.md](CHANGELOG.md) — append-only log of every change batch (why, what, files).
+- [PERF-RESEARCH.md](PERF-RESEARCH.md) — prioritized performance optimization ideas (research only).
 
 ## Troubleshooting
 

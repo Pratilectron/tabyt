@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TabYT — YouTube Tab Memory Manager",
   "short_name": "TabYT",
-  "version": "1.0.56",
+  "version": "1.0.84",
   "description": "See YouTube tab memory, save playback positions, close tabs in one click, auto-close idle videos, and keep a local memory history.",
   "minimum_chrome_version": "121",
   "permissions": [
@@ -10,7 +10,8 @@
     "alarms",
     "notifications",
     "scripting",
-    "browsingData"
+    "browsingData",
+    "webNavigation"
   ],
   "host_permissions": [
     "*://www.youtube.com/*",
@@ -46,7 +47,25 @@
       ],
       "js": [
         "src/lib/core.js",
+        "src/lib/dom.js",
         "src/content.js",
+        "src/watch-loader.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/watch*",
+        "*://www.youtube.com/live*",
+        "*://youtube.com/watch*",
+        "*://youtube.com/live*",
+        "*://m.youtube.com/watch*",
+        "*://music.youtube.com/watch*"
+      ],
+      "js": [
+        "src/lib/core.js",
+        "src/lib/dom.js",
         "src/player.js",
         "src/authors.js",
         "src/layout.js",

@@ -873,7 +873,7 @@ dialog {
 
 dialog::backdrop {
   background: rgba(8, 8, 12, 0.55);
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
 }
 
 .dialog-body {

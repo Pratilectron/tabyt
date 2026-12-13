@@ -74,6 +74,14 @@ test("YouTube URLs are limited to the supported hosts", () => {
   assert.equal(core.isYouTubeUrl(null), false);
 });
 
+test("isWatchUrl limits layout to watch and live routes", () => {
+  assert.equal(core.isWatchUrl("https://www.youtube.com/watch?v=abc123"), true);
+  assert.equal(core.isWatchUrl("https://www.youtube.com/live/abc123"), true);
+  assert.equal(core.isWatchUrl("https://www.youtube.com/"), false);
+  assert.equal(core.isWatchUrl("https://www.youtube.com/feed/subscriptions"), false);
+  assert.equal(core.isWatchUrl(null), false);
+});
+
 test("parseVideoId handles watch, shorts, live and embeds", () => {
   assert.equal(core.parseVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ");
   assert.equal(core.parseVideoId("https://www.youtube.com/watch/?v=dQw4w9WgXcQ&t=20"), "dQw4w9WgXcQ");
@@ -141,11 +149,13 @@ test("busy playing tabs estimate at browser process scale", () => {
   assert.equal(busy % 5, 0);
 
   const background = readFileSync(join(root, "src", "background.js"), "utf8");
-  assert.match(background, /let mb = 80;/);
-  assert.match(background, /s\.playing \? 80 : 30/);
-  assert.match(background, /\* 0\.25, 0, 70/);
-  assert.match(background, /\* 0\.8, 0, 100/);
-  assert.doesNotMatch(background, /\* 0\.35, 0, 60/);
+  assert.match(background, /estimateMemory,/);
+  const coreSource = readFileSync(join(root, "src", "lib", "core.js"), "utf8");
+  assert.match(coreSource, /var mb = 80;/);
+  assert.match(coreSource, /s\.playing \? 80 : 30/);
+  assert.match(coreSource, /\* 0\.25, 0, 70/);
+  assert.match(coreSource, /\* 0\.8, 0, 100/);
+  assert.doesNotMatch(coreSource, /\* 0\.35, 0, 60/);
 });
 
 test("makeHistorySample keeps the top ten tabs and totals", () => {
@@ -329,21 +339,29 @@ test("player settings defaults and resizing cleanup", () => {
   const defaults = core.normalizeSettings({});
   assert.equal(defaults.playerResize, false);
   assert.equal(defaults.customControls, true);
+  assert.equal(defaults.playerAutoSkip, false);
+  assert.equal(defaults.playerRememberPlayback, true);
+  assert.equal(defaults.playerKeyboard, true);
 
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  const fit = layout.slice(layout.indexOf("function clearPlayerBox()"), layout.indexOf("function observePrimary"));
+  const fit = layout.slice(layout.indexOf("function posterThumbUrl"), layout.indexOf("function observePrimary"));
   assert.match(fit, /function clearPlayerBox\(\)/);
   assert.match(fit, /removeProperty\("--ytd-watch-flexy-player-width"\)/);
   assert.match(fit, /removeProperty\("--ytd-watch-flexy-player-height"\)/);
   assert.match(fit, /classList\.add\("tabyt-player-fit"\)/);
   assert.match(fit, /availH/);
+  assert.match(fit, /targetH = availH/);
+  assert.doesNotMatch(fit, /video\.videoWidth/);
+  assert.match(fit, /function updatePlayerPoster\(\)/);
+  assert.match(fit, /function enforceVideoFill\(video\)/);
+  assert.doesNotMatch(fit, /video\.videoWidth/);
   assert.doesNotMatch(fit, /if \(!settings\.playerResize\)/);
 
   const player = readFileSync(join(root, "src", "player.js"), "utf8");
   assert.match(player, /core\.normalizeSettings\(raw\)/);
 });
 
-test("ambient background layers behind a sharp, aspect-preserving video", () => {
+test("ambient background layers behind a cover-filled video", () => {
   const css = readFileSync(join(root, "src", "layout.css"), "utf8");
   assert.match(css, /#tabyt-ambient\s*\{[^}]*position:\s*fixed\s*!important/s);
   assert.match(css, /#tabyt-ambient\s*\{[^}]*z-index:\s*0\s*!important/s);
@@ -351,7 +369,10 @@ test("ambient background layers behind a sharp, aspect-preserving video", () => 
   assert.match(css, /#tabyt-ambient canvas\s*\{[^}]*filter:\s*none\s*!important/s);
   /* The page glow is invisible unless YouTube's opaque boxes are made transparent. */
   assert.match(css, /tabyt-ambient ytd-watch-flexy #player[^}]*background:\s*transparent\s*!important/s);
-  assert.match(css, /tabyt-ambient ytd-watch-flexy #player video\.html5-main-video\s*\{[^}]*object-fit:\s*contain\s*!important/s);
+  assert.match(css, /video\.html5-main-video\s*\{[^}]*object-fit:\s*cover\s*!important/s);
+  assert.match(css, /#tabyt-player-poster/);
+  assert.match(css, /tabyt-player-poster:not\(\.tabyt-player-ready\)/);
+  assert.match(css, /\.html5-video-player\s*\{[^}]*padding-top:\s*0\s*!important/s);
   assert.match(css, /img,\s*\nhtml\.tabyt-layout-on\.tabyt-ambient ytd-thumbnail/);
   assert.match(css, /-webkit-mask-image:\s*radial-gradient/);
   assert.match(css, /border-radius:\s*var\(--tabyt-player-radius, 16px\)\s*!important/);
@@ -367,30 +388,69 @@ test("ambient background layers behind a sharp, aspect-preserving video", () => 
   assert.match(layout, /ytp-time-display\.ytp-live \.ytp-live-badge/);
   assert.match(layout, /layoutDiscussion === "live"/);
   assert.match(layout, /tabyt-chapter-thumb/);
-  assert.match(layout, /function placeAmbientOrigin\(\)/);
-  assert.match(layout, /syncGlow\(\);/);
-  assert.match(layout, /placeGlowCanvas\(\)/);
+  assert.match(layout, /function syncGlow\(\)/);
+  assert.match(layout, /classList\.remove\("tabyt-ambient"\)/);
+  assert.doesNotMatch(layout, /function placeAmbientOrigin\(\)/);
+  assert.doesNotMatch(layout, /placeGlowCanvas\(\)/);
 });
 
 test("layout boots before first paint without waiting for storage", () => {
   for (const name of ["chrome", "firefox"]) {
     const manifest = JSON.parse(readFileSync(join(root, "manifests", name + ".json"), "utf8"));
     assert.equal(manifest.content_scripts[0].run_at, "document_start");
+    const memory = manifest.content_scripts.find(
+      (entry) => !entry.world && entry.js && entry.js.includes("watch-loader.js")
+    );
+    assert.ok(memory.js.includes("watch-loader.js"), name + " memory bundle includes watch-loader");
+    assert.ok(!memory.js.includes("layout.js"), name + " layout is not in the always-on bundle");
+    assert.ok(!memory.css, name + " layout.css is not injected on non-watch pages");
+    const watch = manifest.content_scripts.find(
+      (entry) => !entry.world && entry.js && entry.js.includes("layout.js")
+    );
+    assert.ok(watch, name + " watch bundle content_scripts entry exists");
+    assert.ok(watch.matches.some((pattern) => pattern.includes("/watch")), name + " watch matches watch URLs");
+    assert.ok(watch.css && watch.css.includes("layout.css"), name + " watch entry injects layout.css");
+    const watchCoreAt = watch.js.indexOf("lib/core.js");
+    const layoutAt = watch.js.indexOf("layout.js");
+    assert.ok(watchCoreAt >= 0 && layoutAt > watchCoreAt, name + " watch bundle loads core before layout");
   }
+
+  const loader = readFileSync(join(root, "src", "watch-loader.js"), "utf8");
+  assert.match(loader, /runBootGuard/);
+  assert.match(loader, /TabYTLayout\.boot/);
+  assert.match(loader, /INJECT_WATCH_BUNDLE/);
+  assert.doesNotMatch(loader, /yt-navigate-finish/);
+  assert.match(loader, /onRouteChanged/);
+  const background = readFileSync(join(root, "src", "background.js"), "utf8");
+  assert.match(background, /injectWatchBundle/);
+  assert.match(background, /onHistoryStateUpdated/);
+  assert.match(background, /ROUTE_CHANGED/);
+  const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
+  assert.doesNotMatch(layout, /yt-navigate-finish/);
+  assert.match(layout, /TabYTLayout.*boot/);
+  assert.match(layout, /TabYTCore not ready/);
 
   assert.equal(typeof core.readEarlySettings, "function");
   assert.equal(typeof core.writeEarlySettings, "function");
   assert.equal(typeof core.applyEarlyClasses, "function");
 
-  const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
   const beforeStart = layout.slice(0, layout.indexOf("function start()"));
   assert.match(beforeStart, /core\.applyEarlyClasses\(settings\)/);
   assert.match(layout, /Build the rail from the cached snapshot/);
 
   const player = readFileSync(join(root, "src", "player.js"), "utf8");
-  const startBody = player.slice(player.indexOf("function start()"), player.indexOf("function start()") + 700);
+  const startAt = player.indexOf("function start()");
+  const startEnd = player.indexOf("window.TabYTPlayer", startAt);
+  const startBody = player.slice(startAt, startEnd > startAt ? startEnd : player.length);
   assert.match(startBody, /core\.applyEarlyClasses/);
-  assert.match(startBody, /hideNativeControls\(true\)/);
+  assert.match(player, /function syncNativeChrome\(\)/);
+  assert.match(player, /if \(customControls\) hideNativeControls\(true\)/);
+  assert.match(player, /else hideNativeControls\(false\)/);
+  assert.doesNotMatch(startBody, /scheduleInjection[\s\S]{0,220}hideNativeControls\(true\)/);
+  assert.match(startBody, /syncNativeChrome\(\)/);
+  assert.match(player, /function syncBarTimer\(\)/);
+  assert.match(startBody, /syncBarTimer\(\)/);
+  assert.doesNotMatch(startBody, /uiTimer = setInterval/);
 });
 
 test("resize setting disables the handle and every drag interaction", () => {
@@ -419,46 +479,71 @@ test("injection survives video replacement and avoids duplicates", () => {
   assert.match(player, /function removeDuplicateBars\(\)/);
   assert.match(player, /\["loadstart", "emptied", "loadedmetadata", "canplay"\]/);
   assert.match(player, /addEventListener\(type, scheduleInjection, true\)/);
-  assert.match(player, /if \(customControls\) ensureInjection\(\);/);
+  assert.match(player, /if \(!barIsHealthy\(\)\) ensureInjection\(\);/);
+  assert.match(player, /let budget = 24/);
+  assert.doesNotMatch(player, /gatherShadowScopes/);
 
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function ambientHealthy\(\)/);
   assert.match(layout, /function reinjectAmbient\(\)/);
-  assert.match(layout, /setInterval\(\(\) => \{\s*reinjectAmbient\(\);\s*paintSkipMarks\(\);[\s\S]*?\}, 1000\)/);
+  assert.match(layout, /function syncGlow\(\)/);
+  assert.doesNotMatch(layout, /function ambientHealthy\(\)/);
+  assert.match(layout, /COMMENT_DOCK_TICK_MS/);
+  assert.match(layout, /function syncCommentDockTimer\(\)/);
+  assert.match(layout, /commentsPanelActive\(\)/);
+  assert.match(layout, /panelsRendered/);
+  assert.match(layout, /function tagCreatorComments\(/);
+  assert.match(layout, /tabyt-creator-comment/);
   assert.match(layout, /TabYTPlayer\.on\("ready", reinjectAmbient\)/);
 });
 
-test("description more button works in the copied info panel", () => {
+test("Info tab renders plain text with show more and no moved YouTube DOM", () => {
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function stripDeadToggles\(root\)/);
-  assert.match(layout, /function addDescriptionToggle\(info, body, descNode, titleText\)/);
-  assert.match(layout, /classList\.remove\("tabyt-entering"\)/);
-  /* The description is expanded by default — no "more" toggle needed. */
-  assert.match(layout, /body\.append\(content\);\s*body\.classList\.add\("tabyt-desc-expanded"\)/);
-  assert.match(layout, /info\.__descExpanded = true/);
-  assert.match(layout, /info\.__infoVideoKey !== titleText/);
-  assert.match(layout, /clone\.tagName === "YTD-TEXT-INLINE-EXPANDER"/);
-  assert.match(layout, /function deepFind\(root, selector\)/);
-  assert.match(layout, /function descriptionContent\(descNode\)/);
-  assert.match(layout, /function revealFullDescription\(descNode\)/);
-  assert.match(layout, /expand\.click\(\)/);
-  assert.match(layout, /deepFind\(descNode, "#expanded"\)/);
-  assert.match(layout, /deepFind\(descNode, "#collapsed"\)/);
-  /* The copy stays inside the description. Ancestors include the title and views. */
-  assert.doesNotMatch(layout, /let node = descNode\.parentElement/);
+  assert.match(layout, /function renderInfoPanel\(info,/);
+  assert.match(layout, /className = "tabyt-info-hub"/);
+  assert.match(layout, /className = "tabyt-info-views"/);
+  assert.match(layout, /className = "tabyt-info-date"/);
+  assert.match(layout, /function renderSkipList\(stack, info\)/);
+  assert.match(layout, /function renderTranscriptSection\(stack, info, meta, videoKey\)/);
+  assert.match(layout, /function renderInfoDescription\(stack, meta, chapters, info, videoKey\)/);
+  assert.doesNotMatch(layout, /transplantNativeNode/);
+  assert.doesNotMatch(layout, /renderNativeTranscriptSection/);
+  assert.match(layout, /function normalizeHubViews/);
+  assert.match(layout, /function progressBarTargets\(\)/);
+  assert.match(layout, /paintSkipMarks\(\)/);
   assert.doesNotMatch(layout, /className = "tabyt-info-title"/);
-  assert.doesNotMatch(layout, /function statsLine\(\)/);
-  assert.match(layout, /function mountStructuredCards\(content, descNode, skipBody, skipChapters\)/);
-  assert.match(layout, /function isChapterStructuredNode\(node\)/);
-  assert.match(layout, /function explodeStructuredItem\(item\)/);
+  assert.match(layout, /className = "tabyt-info-more"/);
+  assert.match(layout, /bindInfoMoreToggle\(body, more, info\)/);
+  assert.match(layout, /info\.__descExpanded = false/);
+  assert.doesNotMatch(layout, /proseFromDomFallback/);
+  assert.match(layout, /function infoDescriptionStatus\(videoKey\)/);
+  assert.match(layout, /function infoDescriptionDomText\(\)/);
+  assert.match(layout, /function ensureInfoDescriptionObserver\(videoKey, info\)/);
+  assert.match(layout, /function repaintInfoPanelIfDescriptionReady\(videoKey\)/);
+  assert.match(layout, /INFO_DESCRIPTION_SELECTORS/);
+  assert.match(layout, /#description-inline-expander #expanded yt-attributed-string/);
+  assert.doesNotMatch(layout, /INFO_DESCRIPTION.*TIMEOUT|descriptionTimedOut|setTimeout\([^)]*infoDescription/i);
+  assert.doesNotMatch(layout, /\(meta\.description \|\| ""\)\.trim\(\)/);
+  assert.doesNotMatch(layout, /mountStructuredCards/);
+  assert.doesNotMatch(layout, /appendDescriptionImages/);
+  assert.doesNotMatch(layout, /mountDomDescription/);
+  assert.match(layout, /function deepFind\(root, selector\)/);
+  assert.match(layout, /TabYTDom/);
   assert.match(layout, /commentFeedScrolling/);
-  assert.match(layout, /tabyt-info-structured-card/);
-  assert.match(layout, /function mountDomDescription\(body, descNode\)/);
-  assert.match(layout, /The Info tab is only the description/);
+  assert.match(layout, /commentDockHealthy/);
+  assert.match(layout, /function connectLayoutObservers\(\)/);
+  assert.match(layout, /function partitionRelatedItems\(items, current\)/);
+  assert.match(layout, /className = "tabyt-related-heading"/);
+  assert.match(layout, /More from /);
+  assert.match(layout, /Similar to /);
+
+  const authors = readFileSync(join(root, "src", "authors.js"), "utf8");
+  assert.match(authors, /setInteractionPaused/);
 
   const css = readFileSync(join(root, "src", "layout.css"), "utf8");
-  assert.doesNotMatch(css, /tabyt-info-structured ytd-video-description-infocards-section-renderer \.style-scope/);
-  assert.match(css, /\.tabyt-desc-content\s*\{[^}]*max-height: none/s);
+  assert.match(css, /tabyt-rail-info[^\n]*ytd-video-view-count-renderer/);
+  assert.match(css, /tabyt-chapter:not\(:has\(\.tabyt-chapter-thumb\)\)[\s\S]*display:\s*contents/);
+  assert.match(css, /\.tabyt-info-body\.is-collapsed/);
+  assert.match(css, /ytp-progress-bar/);
   assert.match(css, /#description-inline-expander\s*\{[^}]*display:\s*none\s*!important/s);
   assert.doesNotMatch(css, /tabyt-rail-info[^\{]*#title\s*,/);
   assert.match(css, /#primary\s*\{[^}]*order:\s*0/s);
@@ -468,7 +553,11 @@ test("description more button works in the copied info panel", () => {
 
 test("watch JSON supplies the description and clickable chapters", () => {
   const meta = core.extractWatchMeta({
-    videoDetails: { videoId: "abc12345678", shortDescription: "Full text\n0:12 Intro" },
+    videoDetails: {
+      videoId: "abc12345678",
+      shortDescription: "Full text\n0:12 Intro",
+      viewCount: "1200043"
+    },
     engagementPanels: [{
       engagementPanelSectionListRenderer: {
         panelIdentifier: "engagement-panel-macro-markers-description-chapters",
@@ -482,9 +571,13 @@ test("watch JSON supplies the description and clickable chapters", () => {
         }
       }
     }]
-  }, null);
+  }, {
+    microformat: { playerMicroformatRenderer: { publishDate: "2024-06-15T00:00:00+00:00" } }
+  });
   assert.equal(meta.videoId, "abc12345678");
   assert.equal(meta.description, "Full text\n0:12 Intro");
+  assert.equal(meta.viewCount, "1,200,043 views");
+  assert.match(meta.publishedAt, /2024/);
   assert.deepEqual(meta.chapters, [
     { title: "Intro", seconds: 0, image: "" },
     { title: "Later", seconds: 90, image: "https://i.ytimg.com/vi/abc/hqdefault_2.jpg" }
@@ -513,7 +606,7 @@ test("watch JSON supplies the description and clickable chapters", () => {
   assert.deepEqual(fromMarkers.chapters, [{ title: "Start", seconds: 2, image: "" }]);
 
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function renderJsonDescription\(body, text, chapters\)/);
+  assert.match(layout, /function renderInfoPanel\(info,/);
   assert.match(layout, /function seekVideo\(seconds\)/);
   assert.match(layout, /video\.currentTime = time/);
   assert.match(layout, /closest\("\[data-seconds\]"\)/);
@@ -532,35 +625,55 @@ test("watch JSON supplies the description and clickable chapters", () => {
     assert.equal(main.run_at, "document_start");
     assert.ok(main.js.includes("page-data.js"));
     assert.equal(main.all_frames, false);
+    const isolated = manifest.content_scripts.find((entry) => !entry.world);
+    assert.ok(isolated.js.indexOf("lib/dom.js") > isolated.js.indexOf("lib/core.js"));
   }
 });
 
 test("skip segments are shown from SponsorBlock without copying its code", () => {
   const sponsor = readFileSync(join(root, "src", "sponsor.js"), "utf8");
-  assert.match(sponsor, /https:\/\/sponsor\.ajay\.app\/api\/skipSegments\//);
+  assert.match(sponsor, /SPONSOR_SKIP_SEGMENTS/);
+  assert.doesNotMatch(sponsor, /\bfetch\s*\(/);
   assert.match(sponsor, /crypto\.subtle\.digest\("SHA-256"/);
   assert.match(sponsor, /slice\(0, 4\)/);
   assert.match(sponsor, /actionType !== "skip"/);
   assert.doesNotMatch(sponsor, /XMLHttpRequest/);
 
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function renderSkips\(info\)/);
+  assert.match(layout, /function renderSkipList\(stack, info\)/);
   assert.match(layout, /function paintSkipMarks\(\)/);
+  assert.match(layout, /function progressBarTargets\(\)/);
   assert.match(layout, /data-tabyt-skips/);
-  assert.match(layout, /Skipped by /);
+  assert.doesNotMatch(layout, /mountStructuredCards/);
+  assert.match(layout, /Ranges from /);
+  assert.match(layout, /CAPTION_VTT/);
+  assert.doesNotMatch(layout, /\bfetch\s*\(/);
+
+  const background = readFileSync(join(root, "src", "background.js"), "utf8");
+  assert.match(background, /SPONSOR_SKIP_SEGMENTS/);
+  assert.match(background, /CAPTION_VTT/);
 
   const css = readFileSync(join(root, "src", "layout.css"), "utf8");
+  assert.match(css, /ytp-progress-bar/);
   assert.match(css, /\.tabyt-skip-mark\s*\{[^}]*background:\s*#00d400/s);
 });
 
 test("comment author pill shows the name, subscriber count, and video count", () => {
   const authors = readFileSync(join(root, "src", "authors.js"), "utf8");
+  assert.match(authors, /CHANNEL_STATS/);
+  assert.doesNotMatch(authors, /\bfetch\s*\(/);
   assert.match(authors, /className = "tabyt-author-meta"/);
-  assert.match(authors, /stat\(subs, "subs"\)/);
-  assert.match(authors, /stat\(videos, "videos"\)/);
+  assert.match(authors, /function appendPillStats\(meta, subs, videos\)/);
+  assert.match(authors, /function countForPill\(value\)/);
+  assert.match(authors, /stat\(subsText, "subs"\)/);
+  assert.match(authors, /stat\(videosText, "videos"\)/);
   assert.match(authors, /className = "tabyt-author-sep"/);
   assert.match(authors, /sep\.textContent = "\|"/);
   assert.match(authors, /tabyt-author-ready/);
+  assert.match(authors, /MAX_PATHS_PER_SCAN = 24/);
+  assert.match(authors, /scheduleRescan/);
+  assert.match(authors, /#contents > ytd-comment-thread-renderer, ytd-comment-replies-renderer > ytd-comment-view-model/);
+  assert.match(authors, /tabyt-author-pending/);
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
   assert.match(layout, /tabyt-comments-panel/);
   assert.match(layout, /function dedupeCommentDock\(dock\)/);
@@ -575,20 +688,36 @@ test("comment author pill shows the name, subscriber count, and video count", ()
   assert.doesNotMatch(css, /ytd-comments#comments #header\s*\{[^}]*display:\s*none/s);
 });
 
-test("glow draws frames and does not read pixels", () => {
-  const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function createFrameGlow\(video\)/);
-  assert.match(layout, /requestVideoFrameCallback/);
-  assert.match(layout, /src\.drawImage\(video/);
-  assert.match(layout, /ctx\.drawImage\(scratch/);
-  assert.match(layout, /document\.hidden \|\| video\.paused/);
-  assert.match(layout, /src\.filter = "blur\(5px\) saturate\(1\.35\) brightness\(0\.8\)"/);
-  assert.match(layout, /ctx\.filter = "blur\(8px\)"/);
-  assert.match(layout, /sampleMs = 125/);
-  assert.doesNotMatch(layout, /getImageData/);
-  assert.doesNotMatch(layout, /VideoAmbientGlow/);
+test("top-level comments use a hairline edge without scroll background flashes", () => {
   const css = readFileSync(join(root, "src", "layout.css"), "utf8");
-  assert.match(css, /#tabyt-ambient canvas\s*\{[^}]*filter:\s*none\s*!important/s);
+  assert.doesNotMatch(css, /\.tabyt-feed-scrolling[^}]*background:/s);
+  assert.match(css, /tabyt-creator-comment/);
+  const thread = css.slice(
+    css.indexOf("html.tabyt-layout-on #tabyt-rail ytd-comments#comments #contents > ytd-comment-thread-renderer"),
+    css.indexOf("html.tabyt-layout-on #tabyt-rail ytd-comment-replies-renderer ytd-comment-thread-renderer")
+  );
+  assert.match(thread, /background:\s*transparent\s*!important/);
+  assert.match(thread, /border:\s*1px solid color-mix/);
+  assert.match(css, /ytd-comment-replies-renderer ytd-comment-thread-renderer[^}]*border:\s*0/s);
+});
+
+test("glow and blur do not run", () => {
+  const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
+  assert.match(layout, /function syncGlow\(\)/);
+  assert.match(layout, /classList\.remove\("tabyt-ambient"\)/);
+  assert.match(layout, /getElementById\("tabyt-ambient"\)/);
+  assert.doesNotMatch(layout, /function createFrameGlow/);
+  assert.doesNotMatch(layout, /requestVideoFrameCallback/);
+  assert.doesNotMatch(layout, /drawImage/);
+  assert.doesNotMatch(layout, /blur\(/);
+  assert.doesNotMatch(layout, /getImageData/);
+  const css = readFileSync(join(root, "src", "layout.css"), "utf8");
+  assert.doesNotMatch(css, /blur\(/);
+  assert.match(css, /#tabyt-ambient\s*\{[^}]*display:\s*none\s*!important/s);
+  const dash = readFileSync(join(root, "src", "ui", "dashboard.css"), "utf8");
+  const common = readFileSync(join(root, "src", "ui", "common.css"), "utf8");
+  assert.doesNotMatch(dash, /blur\(/);
+  assert.doesNotMatch(common, /blur\(/);
 });
 
 test("hidden tabs skip layout and the document observer ignores the player", () => {
@@ -598,19 +727,33 @@ test("hidden tabs skip layout and the document observer ignores the player", () 
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
   assert.match(layout, /function mutationMatters\(records\)/);
   assert.match(layout, /#player, #movie_player/);
+  assert.match(layout, /ytd-comment-thread-renderer/);
   assert.match(layout, /attributeFilter:\s*\["data-tabyt-meta", "data-tabyt-skips"\]/);
   const fit = layout.slice(layout.indexOf("function observePrimary"));
-  assert.match(fit, /new ResizeObserver\(\(\) => fitPlayer\(\)\)/);
+  assert.match(fit, /new ResizeObserver\(\(\) => scheduleFitPlayer\(\)\)/);
+  assert.match(layout, /function scheduleFitPlayer\(\)/);
 });
 
-test("description copy appends the native chapters section", () => {
+test("Info tab chapters come from page JSON rows", () => {
   const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
-  assert.match(layout, /function appendChapters\(content, descNode\)/);
-  assert.match(layout, /appendChapters\(content, descNode\);/);
-  assert.match(layout, /\/\^chapters\/i\.test\(text\)/);
-  assert.match(layout, /classList.*tabyt-desc-chapters|className = "tabyt-desc-chapters"/);
+  assert.match(layout, /function renderChapterRows\(parent, chapters\)/);
+  assert.match(layout, /renderChapterRows\(chapters, meta\.chapters\)/);
+  assert.match(layout, /function proseWithoutChapterDump\(text, chapters\)/);
   const css = readFileSync(join(root, "src", "layout.css"), "utf8");
-  assert.match(css, /\.tabyt-desc-chapters\s*\{/);
+  assert.match(css, /\.tabyt-chapter-list\s*\{/);
+});
+
+test("remembered volume applies before metadata, not only on loadedmetadata", () => {
+  const player = readFileSync(join(root, "src", "player.js"), "utf8");
+  const bind = player.slice(player.indexOf("function bindVideo"), player.indexOf("function rebind()"));
+  assert.match(bind, /applyPlaybackPrefs\(video\)/);
+  assert.match(bind, /loadstart: \(\) => applyPlaybackPrefs\(video\)/);
+  assert.match(player, /function writePlaybackPrefsSession\(payload\)/);
+  assert.match(player, /sessionStorage\.setItem\(PLAYBACK_PREFS_KEY/);
+  assert.match(player, /primePlaybackPrefs\(\)/);
+  assert.match(player, /C\.extensionAlive\(api\)/);
+  assert.match(player, /function retireIfExtensionGone\(\)/);
+  assert.match(player, /storage\.local\.set\(\{ \[PLAYBACK_PREFS_KEY\]: payload \}\)\.catch/);
 });
 
 test("control bar auto-hides and wakes on mouse movement", () => {
@@ -622,6 +765,12 @@ test("control bar auto-hides and wakes on mouse movement", () => {
   assert.match(player, /bar\.classList\.add\("tabyt-bar-hidden"\)/);
   assert.match(player, /bar\.classList\.remove\("tabyt-bar-hidden"\)/);
   assert.match(player, /addEventListener\("mousemove", pointerOnPlayer, true\)/);
+  assert.match(player, /function onPlaybackTick\(\)/);
+  assert.match(player, /function onPlayerKeydown\(event\)/);
+  assert.match(player, /playerAutoSkip/);
+
+  const layout = readFileSync(join(root, "src", "layout.js"), "utf8");
+  assert.match(layout, /function paintChapterMarks\(\)/);
   assert.match(player, /armBarIdle\(\);[\s\S]*updateBar\(\);|updateBar\(\);[\s\S]*armBarIdle\(\);/);
   assert.match(player, /clearTimeout\(barIdleTimer\)/);
 
@@ -643,9 +792,13 @@ test("layout gate classes are retried until the document element exists", () => 
   assert.match(startBody, /applySavedSide\(\);\s*applyEarlyClassesSafe\(\);[\s\S]*sync\(\);/);
 
   /* Fresh-load syncs must not count as "booted", so they stay near-immediate. */
-  const earlyReturn = layout.match(/if \(!settings\.layoutEnabled \|\| !onWatchPage\(\) \|\| !watchRoot\(\)\) \{[^}]*\}/);
+  const earlyReturn = layout.match(/if \(!settings\.layoutEnabled \|\| !onWatchPage\(\)\) \{[^}]*\}/);
   assert.ok(earlyReturn);
   assert.doesNotMatch(earlyReturn[0], /booted = true/);
+  assert.match(layout, /function armWatchTransition\(\)/);
+  assert.match(layout, /function queueWatchShellRetry\(\)/);
+  assert.match(layout, /tabyt-watch-pending/);
+  assert.match(layout, /markRailReady\(\)/);
 });
 
 test("content script syncs data while the page is still loading", () => {

@@ -11,17 +11,43 @@
  */
 "use strict";
 
-const api = globalThis.browser || globalThis.chrome;
-const SETTINGS_KEY = "tabyt:settings";
+if (typeof globalThis.TabYTCore === "undefined") {
+  importScripts("lib/core.js");
+}
+
+const C = globalThis.TabYTCore;
+const api = C.extensionApi();
+const channelStatsCache = new Map();
+const CHANNEL_STATS_CACHE_MAX = 240;
+const {
+  SETTINGS_KEY,
+  ROUTE_CHANGED,
+  HISTORY_MAX_SAMPLES,
+  RESUME_MAX_AGE_MS,
+  DEFAULT_SETTINGS,
+  SETTING_SPECS,
+  clamp,
+  isYouTubeUrl,
+  parseVideoId,
+  thumbnailUrl,
+  cleanTitle,
+  estimateMemory,
+  applySettings,
+  normalizeSettings,
+  makeHistorySample,
+  pruneHistory,
+  upsertSaved,
+  videoStillWorthResuming,
+  isWatchUrl
+} = C;
+
 const HISTORY_KEY = "tabyt:history";
 const RESUME_KEY = "tabyt:resume";
 const SAVED_KEY = "tabyt:saved";
 const STATS_KEY = "tabyt:stats";
 const AUTO_CLOSE_ALARM = "tabyt-autoclose";
 
-const VERSION = "1.0.56";
-const HISTORY_MAX_SAMPLES = 1500;
-const RESUME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const VERSION = C.VERSION;
 
 const YT_URLS = [
   "*://www.youtube.com/*",
@@ -30,138 +56,12 @@ const YT_URLS = [
   "*://youtube.com/*"
 ];
 
-const DEFAULT_SETTINGS = Object.freeze({
-  autoClose: false,
-  inactivityMinutes: 30,
-  skipPinned: true,
-  skipAudible: true,
-  skipPlaying: true,
-  maxAutoClosePerRun: 3,
-  autoCloseNotifications: true,
-  memoryLimitMB: 1500,
-  notifyOverLimit: true,
-  memoryAction: "notify",
-  notifyCooldownMinutes: 60,
-  historySampleMinutes: 10,
-  historyRetentionDays: 7,
-  maxSavedVideos: 300,
-  askBeforeCloseAll: true,
-  saveOnClose: true,
-  resumeExistingTab: true,
-  onboarded: false,
-  layoutEnabled: true,
-  layoutInfo: true,
-  layoutComments: true,
-  layoutOther: true,
-  layoutRelated: true,
-  layoutChat: true,
-  layoutLive: true,
-  layoutDiscussion: "comments",
-  layoutAmbient: true,
-  layoutSkips: true,
-  playerResize: false,
-  rememberLayoutSize: true,
-  layoutSide: 420,
-  layoutRadius: 16,
-  layoutMotion: true,
-  layoutStartTab: "info",
-  customControls: true
-});
-
-const SETTING_SPECS = {
-  autoClose: "boolean",
-  inactivityMinutes: [5, 1440],
-  skipPinned: "boolean",
-  skipAudible: "boolean",
-  skipPlaying: "boolean",
-  maxAutoClosePerRun: [1, 10],
-  autoCloseNotifications: "boolean",
-  memoryLimitMB: [0, 65536],
-  notifyOverLimit: "boolean",
-  memoryAction: ["notify", "close"],
-  notifyCooldownMinutes: [5, 1440],
-  historySampleMinutes: [1, 60],
-  historyRetentionDays: [1, 30],
-  maxSavedVideos: [25, 1000],
-  askBeforeCloseAll: "boolean",
-  saveOnClose: "boolean",
-  resumeExistingTab: "boolean",
-  onboarded: "boolean",
-  layoutEnabled: "boolean",
-  layoutInfo: "boolean",
-  layoutComments: "boolean",
-  layoutOther: "boolean",
-  layoutRelated: "boolean",
-  layoutChat: "boolean",
-  layoutLive: "boolean",
-  layoutDiscussion: ["comments", "live"],
-  layoutAmbient: "boolean",
-  layoutSkips: "boolean",
-  playerResize: "boolean",
-  rememberLayoutSize: "boolean",
-  layoutSide: [280, 680],
-  layoutRadius: [0, 28],
-  layoutMotion: "boolean",
-  layoutStartTab: ["info", "comments", "other", "related", "live"],
-  customControls: "boolean"
-};
-
 /* ------------------------------------------------------------------ */
 /* Small utilities                                                      */
 /* ------------------------------------------------------------------ */
 
 function logError(scope, error) {
   console.warn(`[TabYT] ${scope}:`, error && error.message ? error.message : error);
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function isYouTubeUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-    const host = parsed.hostname.toLowerCase();
-    return host === "youtube.com" || host === "www.youtube.com" ||
-      host === "m.youtube.com" || host === "music.youtube.com" || host === "youtu.be";
-  } catch (_error) {
-    return false;
-  }
-}
-
-function parseVideoId(url) {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url, "https://www.youtube.com/");
-    const fromQuery = parsed.searchParams.get("v");
-    if (fromQuery && /^[A-Za-z0-9_-]{6,20}$/.test(fromQuery)) return fromQuery;
-    if (parsed.hostname.toLowerCase() === "youtu.be") {
-      const id = parsed.pathname.split("/").filter(Boolean)[0];
-      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
-    }
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (parts.length >= 2 && (parts[0] === "live" || parts[0] === "shorts" || parts[0] === "embed")) {
-      return /^[A-Za-z0-9_-]{6,20}$/.test(parts[1]) ? parts[1] : null;
-    }
-  } catch (_error) {
-    /* ignore */
-  }
-  return null;
-}
-
-function thumbnailUrl(videoId) {
-  return videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : "";
-}
-
-function cleanTitle(title) {
-  return String(title || "")
-    .replace(/\s*[-|–]\s*YouTube\s*$/i, "")
-    .replace(/^\(\d+\)\s*/, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 300);
 }
 
 /*
@@ -196,149 +96,6 @@ function detectBrowser() {
   if (/Vivaldi\//i.test(ua)) return "vivaldi";
   if (/Chrome\//i.test(ua)) return "chrome";
   return "unknown";
-}
-
-/*
- * Keep this in sync with core.estimateMemory(). It now models the renderer
- * baseline, media pipeline and shared browser services the browser counts, so
- * a busy playing tab lands near its process-scale number instead of ~260 MB.
- */
-function estimateMemory(state) {
-  const s = state || {};
-  if (s.discarded) return 4;
-  const hasVideo = Boolean(s.videoId || Number(s.videoHeight) > 0);
-  let mb = 80;
-  mb += hasVideo ? (s.playing ? 80 : 30) : 25;
-  if (hasVideo) mb += 70;
-  const height = Number(s.videoHeight) || 0;
-  if (height >= 2160) mb += 95;
-  else if (height >= 1440) mb += 65;
-  else if (height >= 1080) mb += 40;
-  else if (height >= 720) mb += 25;
-  else if (height > 0) mb += 12;
-  if (s.playing) mb += 20;
-  if (s.audible) mb += 6;
-  if (s.isLive) mb += 20;
-  if (s.isShort) mb += 6;
-  mb += clamp((Number(s.bufferedSeconds) || 0) * 0.25, 0, 70);
-  mb += clamp((Math.max(0, Number(s.domNodes) || 0)) / 180, 0, 55);
-  mb += clamp((Math.max(0, Number(s.jsHeapMB) || 0)) * 0.8, 0, 100);
-  if (!hasVideo) mb += 10;
-  return Math.max(8, Math.round(mb / 5) * 5);
-}
-
-function applySettings(current, patch) {
-  const next = {};
-  const errors = [];
-  for (const key of Object.keys(DEFAULT_SETTINGS)) next[key] = DEFAULT_SETTINGS[key];
-  if (current && typeof current === "object") {
-    for (const key of Object.keys(SETTING_SPECS)) {
-      if (Object.prototype.hasOwnProperty.call(current, key) && current[key] !== undefined) {
-        next[key] = current[key];
-      }
-    }
-  }
-  if (patch && typeof patch === "object") {
-    for (const key of Object.keys(patch)) {
-      if (!Object.prototype.hasOwnProperty.call(SETTING_SPECS, key)) continue;
-      const spec = SETTING_SPECS[key];
-      const value = patch[key];
-      if (spec === "boolean") {
-        next[key] = value === true || value === "true" || value === 1 || value === "1";
-      } else if (Array.isArray(spec) && typeof spec[0] === "number") {
-        const num = Number(value);
-        if (!Number.isFinite(num)) {
-          errors.push(`${key} must be a number`);
-          continue;
-        }
-        next[key] = Math.round(clamp(num, spec[0], spec[1]));
-      } else if (!Array.isArray(spec) || spec.indexOf(value) === -1) {
-        errors.push(`${key} has an unsupported value`);
-      } else {
-        next[key] = value;
-      }
-    }
-  }
-  return { settings: next, errors };
-}
-
-function normalizeSettings(raw) {
-  return applySettings(DEFAULT_SETTINGS, raw || {}).settings;
-}
-
-function makeHistorySample(tabInfos, now) {
-  const at = Number.isFinite(now) ? now : Date.now();
-  const items = [];
-  (tabInfos || []).forEach((tab) => {
-    if (!tab || tab.incognito) return;
-    const mb = Math.max(0, Number(tab.memoryMB) || 0);
-    items.push({
-      tabId: tab.tabId,
-      videoId: tab.videoId || null,
-      title: cleanTitle(tab.title || "YouTube tab"),
-      url: tab.url || "",
-      memoryMB: Math.round(mb),
-      source: tab.memorySource || "estimate"
-    });
-  });
-  const total = items.reduce((sum, item) => sum + item.memoryMB, 0);
-  const top = items.slice().sort((a, b) => b.memoryMB - a.memoryMB).slice(0, 10);
-  return {
-    t: at,
-    total: Math.round(total),
-    count: items.length,
-    precise: items.length > 0 && items.every((item) => item.source === "process"),
-    tabs: top.map((item) => ({ videoId: item.videoId, title: item.title, memoryMB: item.memoryMB }))
-  };
-}
-
-function pruneHistory(samples, now, retentionDays, maxSamples) {
-  const at = Number.isFinite(now) ? now : Date.now();
-  const days = clamp(Number(retentionDays) || 7, 1, 30);
-  const cap = clamp(Math.round(Number(maxSamples) || HISTORY_MAX_SAMPLES), 50, HISTORY_MAX_SAMPLES);
-  const cutoff = at - days * 24 * 60 * 60 * 1000;
-  const list = (Array.isArray(samples) ? samples : []).filter((sample) =>
-    sample && Number.isFinite(sample.t) && sample.t >= cutoff);
-  list.sort((a, b) => a.t - b.t);
-  return list.length > cap ? list.slice(list.length - cap) : list;
-}
-
-function upsertSaved(list, entry, maxItems) {
-  const existing = Array.isArray(list) ? list.slice() : [];
-  if (!entry || !entry.videoId) return existing;
-  const limit = clamp(Math.round(Number(maxItems) || 300), 25, 1000);
-  const now = Number(entry.savedAt) || Date.now();
-  let foundIndex = -1;
-  for (let i = 0; i < existing.length; i += 1) {
-    if (existing[i] && existing[i].videoId === entry.videoId) {
-      foundIndex = i;
-      break;
-    }
-  }
-  let merged;
-  if (foundIndex !== -1) {
-    const old = existing[foundIndex];
-    merged = Object.assign({}, old, entry);
-    merged.firstSavedAt = old.firstSavedAt || old.savedAt || now;
-    merged.savedAt = now;
-    merged.timesSaved = (Number(old.timesSaved) || 1) + 1;
-    existing.splice(foundIndex, 1);
-  } else {
-    merged = Object.assign({}, entry, { savedAt: now, firstSavedAt: now, timesSaved: 1 });
-  }
-  merged.position = Math.max(0, Math.round(Number(merged.position) || 0));
-  merged.duration = Math.max(0, Math.round(Number(merged.duration) || 0));
-  existing.unshift(merged);
-  existing.sort((a, b) => (Number(b.savedAt) || 0) - (Number(a.savedAt) || 0));
-  return existing.slice(0, limit);
-}
-
-function videoStillWorthResuming(position, duration) {
-  const pos = Number(position) || 0;
-  const dur = Number(duration) || 0;
-  if (pos < 5) return false;
-  if (dur > 0 && pos > dur - 3) return false;
-  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -698,6 +455,148 @@ function isYouTubeContentSender(sender) {
   return isYouTubeUrl(sender.tab.url || sender.url || "");
 }
 
+const WATCH_BUNDLE_JS = [
+  "lib/core.js",
+  "lib/dom.js",
+  "player.js",
+  "authors.js",
+  "layout.js",
+  "sponsor.js"
+];
+const injectedWatchTabs = new Set();
+const lastNavigationUrl = new Map();
+
+async function resetWatchBundleFlags(tabId) {
+  if (!tabId || !api.scripting) return;
+  try {
+    await api.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        if (window.TabYTLayout && window.TabYTLayout.teardown) window.TabYTLayout.teardown();
+        window.__tabytLayoutLoaded = false;
+        window.__tabytAuthorsLoaded = false;
+        window.__tabytSponsorLoaded = false;
+        try {
+          delete window.TabYTPlayer;
+        } catch (_error) {
+          window.TabYTPlayer = undefined;
+        }
+      }
+    });
+  } catch (_error) {
+    /* Watch bundle was never injected in this tab. */
+  }
+}
+
+async function teardownWatchBundle(tabId) {
+  if (!tabId) return { ok: false };
+  await resetWatchBundleFlags(tabId);
+  injectedWatchTabs.delete(tabId);
+  return { ok: true };
+}
+
+async function readWatchBundleState(tabId) {
+  if (!tabId || !api.scripting) return null;
+  try {
+    const [injection] = await api.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const missing = [];
+        if (!window.TabYTCore || !window.TabYTCore.VERSION) missing.push("core");
+        if (!window.TabYTDom || typeof window.TabYTDom.queryDeep !== "function") missing.push("dom");
+        if (!window.TabYTLayout || typeof window.TabYTLayout.boot !== "function") missing.push("layout");
+        return {
+          missing: missing,
+          layoutLoaded: Boolean(window.__tabytLayoutLoaded)
+        };
+      }
+    });
+    return injection && injection.result ? injection.result : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+async function nudgeWatchBoot(tabId) {
+  if (!tabId || !api.scripting) return;
+  try {
+    await api.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        if (window.TabYTWatchLoader && window.TabYTWatchLoader.runBootGuard) {
+          window.TabYTWatchLoader.runBootGuard();
+        } else if (window.TabYTLayout && window.TabYTLayout.boot) {
+          window.TabYTLayout.boot();
+        }
+      }
+    });
+  } catch (_error) {
+    /* Tab closed or scripts not ready. */
+  }
+}
+
+async function injectWatchBundle(tabId, options) {
+  if (!tabId || !api.scripting) return { ok: false, error: "Scripting unavailable." };
+  const force = Boolean(options && options.force);
+  if (!force) {
+    const state = await readWatchBundleState(tabId);
+    if (state && state.missing.length === 0) {
+      if (!state.layoutLoaded) await nudgeWatchBoot(tabId);
+      return { ok: true, skipped: true };
+    }
+  }
+  await resetWatchBundleFlags(tabId);
+  try {
+    await api.scripting.insertCSS({ target: { tabId }, files: ["layout.css"] });
+    await api.scripting.executeScript({ target: { tabId }, files: WATCH_BUNDLE_JS });
+    try {
+      await api.scripting.executeScript({
+        target: { tabId },
+        func: () => {
+          if (window.TabYTWatchLoader && window.TabYTWatchLoader.runBootGuard) {
+            window.TabYTWatchLoader.runBootGuard();
+          } else if (window.TabYTLayout && window.TabYTLayout.boot) {
+            window.TabYTLayout.boot();
+          }
+        }
+      });
+    } catch (_error) {
+      /* watch-loader may not be present on this tab yet. */
+    }
+    injectedWatchTabs.add(tabId);
+    return { ok: true };
+  } catch (error) {
+    injectedWatchTabs.delete(tabId);
+    return { ok: false, error: String((error && error.message) || error) };
+  }
+}
+
+function notifyRouteChanged(tabId, url) {
+  if (!tabId || !api.tabs) return;
+  try {
+    api.tabs.sendMessage(tabId, { type: ROUTE_CHANGED, url: url || "" }).catch(() => {});
+  } catch (_error) {
+    /* Tab or content script unavailable. */
+  }
+}
+
+function handleYouTubeNavigation(tabId, url) {
+  if (!tabId || !isYouTubeUrl(url)) return;
+  const previous = lastNavigationUrl.get(tabId) || "";
+  lastNavigationUrl.set(tabId, url);
+  const nowWatch = isWatchUrl(url);
+  const wasWatch = isWatchUrl(previous);
+  if (nowWatch && (!wasWatch || url !== previous)) {
+    injectWatchBundle(tabId, { force: true }).then(() => notifyRouteChanged(tabId, url));
+    return;
+  }
+  if (wasWatch && !nowWatch) {
+    teardownWatchBundle(tabId).then(() => notifyRouteChanged(tabId, url));
+    return;
+  }
+  if (url !== previous) notifyRouteChanged(tabId, url);
+}
+
 /* ------------------------------------------------------------------ */
 /* Message routing                                                      */
 /* ------------------------------------------------------------------ */
@@ -877,6 +776,69 @@ async function handlePageMessage(message) {
     case "CHECKPOINT":
       return { ok: true };
 
+    case "CHANNEL_STATS": {
+      const path = typeof message.path === "string" ? message.path : "";
+      if (!path || path.indexOf("..") !== -1 || !/^[A-Za-z0-9@._%-]+(\/[A-Za-z0-9._%-]+)?$/.test(path)) {
+        return { ok: false, error: "Bad channel path." };
+      }
+      if (channelStatsCache.has(path)) {
+        return { ok: true, stats: channelStatsCache.get(path) };
+      }
+      try {
+        const response = await fetch("https://www.youtube.com/" + path + "?hl=en", { credentials: "omit" });
+        if (!response.ok) {
+          return { ok: false, error: "HTTP " + response.status };
+        }
+        const html = await response.text();
+        const stats = globalThis.TabYTCore && globalThis.TabYTCore.parseChannelStats
+          ? globalThis.TabYTCore.parseChannelStats(html)
+          : { name: "", subs: "", videos: "" };
+        if (stats) {
+          if (channelStatsCache.size >= CHANNEL_STATS_CACHE_MAX) {
+            channelStatsCache.delete(channelStatsCache.keys().next().value);
+          }
+          channelStatsCache.set(path, stats);
+        }
+        return { ok: true, stats: stats || { name: "", subs: "", videos: "" } };
+      } catch (error) {
+        return { ok: false, error: String((error && error.message) || error) };
+      }
+    }
+
+    case "INJECT_WATCH_BUNDLE": {
+      const tabId = typeof message.tabId === "number" ? message.tabId : null;
+      if (!tabId) return { ok: false, error: "Missing tab id." };
+      return injectWatchBundle(tabId);
+    }
+
+    case "SPONSOR_SKIP_SEGMENTS": {
+      const prefix = typeof message.prefix === "string" ? message.prefix : "";
+      if (!/^[a-f0-9]{4}$/i.test(prefix)) return { ok: false, error: "Bad hash prefix." };
+      try {
+        const response = await fetch("https://sponsor.ajay.app/api/skipSegments/" + prefix);
+        if (!response.ok) return { ok: true, rows: [] };
+        const rows = await response.json();
+        return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+      } catch (error) {
+        return { ok: false, error: String((error && error.message) || error) };
+      }
+    }
+
+    case "CAPTION_VTT": {
+      const captionUrl = typeof message.url === "string" ? message.url : "";
+      if (!captionUrl.startsWith("https://www.youtube.com/")) {
+        return { ok: false, error: "Bad caption URL." };
+      }
+      const target = captionUrl.indexOf("fmt=") === -1 ? captionUrl + "&fmt=vtt" : captionUrl;
+      try {
+        const response = await fetch(target);
+        if (!response.ok) return { ok: false, error: "HTTP " + response.status };
+        return { ok: true, body: await response.text() };
+      } catch (error) {
+        return { ok: false, error: String((error && error.message) || error) };
+      }
+    }
+
     default:
       return { ok: false, error: `Unsupported message type: ${type}` };
   }
@@ -895,6 +857,17 @@ api.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!isExtensionPage(sender) && !isYouTubeContentSender(sender)) {
     sendResponse({ ok: false, error: "Unsupported sender." });
     return false;
+  }
+
+  if (message.type === "INJECT_WATCH_BUNDLE") {
+    if (!isYouTubeContentSender(sender)) {
+      sendResponse({ ok: false, error: "Unsupported sender." });
+      return false;
+    }
+    injectWatchBundle(sender.tab.id)
+      .then((response) => sendResponse(response))
+      .catch((error) => sendResponse({ ok: false, error: String((error && error.message) || error) }));
+    return true;
   }
 
   if (message.type === "ACTIVITY" || message.type === "CHECKPOINT") {
@@ -928,7 +901,16 @@ if (api.tabs && api.tabs.onCreated) {
 if (api.tabs && api.tabs.onRemoved) {
   api.tabs.onRemoved.addListener((tabId) => {
     tabStates.delete(tabId);
+    injectedWatchTabs.delete(tabId);
+    lastNavigationUrl.delete(tabId);
     scheduleTabCountRefresh();
+  });
+}
+
+if (api.webNavigation && api.webNavigation.onHistoryStateUpdated) {
+  api.webNavigation.onHistoryStateUpdated.addListener((details) => {
+    if (details.frameId !== 0) return;
+    handleYouTubeNavigation(details.tabId, details.url);
   });
 }
 if (api.tabs && api.tabs.onAttached) {

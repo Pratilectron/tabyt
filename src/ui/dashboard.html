@@ -350,7 +350,7 @@
                     <span class="switch-track"><span class="switch-thumb"></span></span>
                     <span class="switch-copy">
                       <strong>Ambient page background</strong>
-                      <span>A blurred glow from the video, behind the whole page. Text and images stay sharp.</span>
+                      <span>Off in this build. The page does not sample the video or blur a glow behind it.</span>
                     </span>
                   </label>
                   <label class="switch">
@@ -405,6 +405,32 @@
                       <span>Custom on-screen bar with play/pause, seeking, volume, speed, quality, captions, audio track, theater and fullscreen. Turn off to use YouTube's native controls.</span>
                     </span>
                   </label>
+                  <div class="setting-group setting-nested">
+                    <label class="switch">
+                      <input type="checkbox" data-setting="playerKeyboard">
+                      <span class="switch-track"><span class="switch-thumb"></span></span>
+                      <span class="switch-copy">
+                        <strong>Keyboard shortcuts</strong>
+                        <span>J/K/L seek, M mute, F fullscreen, T theater, C captions, comma/period frame step, I picture-in-picture. Press ? on a watch page for the list.</span>
+                      </span>
+                    </label>
+                    <label class="switch">
+                      <input type="checkbox" data-setting="playerRememberPlayback">
+                      <span class="switch-track"><span class="switch-thumb"></span></span>
+                      <span class="switch-copy">
+                        <strong>Remember volume and speed</strong>
+                        <span>Restores the last volume and playback rate when a new video loads.</span>
+                      </span>
+                    </label>
+                    <label class="switch">
+                      <input type="checkbox" data-setting="playerAutoSkip">
+                      <span class="switch-track"><span class="switch-thumb"></span></span>
+                      <span class="switch-copy">
+                        <strong>Auto-skip sponsor segments</strong>
+                        <span>Skips SponsorBlock ranges during playback. Needs Skip segments above. Does not submit new segments.</span>
+                      </span>
+                    </label>
+                  </div>
                   <div class="button-row">
                     <button class="btn" type="button" data-action="clear-youtube-cache">Clear YouTube cache and reload</button>
                   </div>

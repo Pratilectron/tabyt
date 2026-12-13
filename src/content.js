@@ -8,7 +8,7 @@
   window.__tabytContentLoaded = true;
 
   const C = window.TabYTCore;
-  const api = globalThis.browser || globalThis.chrome;
+  const api = C && C.extensionApi ? C.extensionApi() : globalThis.browser || globalThis.chrome;
   const SEND_INTERVAL = 45000;
   const CHECKPOINT_INTERVAL = 60000;
 
@@ -120,8 +120,7 @@
       videoWidth: video ? Number(video.videoWidth) || 0 : 0,
       isLive: !!(video && video.duration === Infinity) || !!liveBadge,
       isShort: location.pathname.startsWith("/shorts/"),
-      // The document-wide node scan is O(DOM); only pay it for visible tabs.
-      domNodes: document.visibilityState === "visible" ? document.getElementsByTagName("*").length : 0,
+      domNodes: 0,
       jsHeapMB,
       visible: document.visibilityState === "visible",
       at: Date.now()
@@ -261,7 +260,7 @@
       if (videoId) maybeResume(videoId);
     }, 600);
 
-    const activityEvents = ["pointerdown", "keydown", "scroll", "touchstart"];
+    const activityEvents = ["pointerdown", "keydown"];
     for (const eventName of activityEvents) {
       window.addEventListener(eventName, () => markActivity(false), {
         capture: true,
@@ -280,9 +279,7 @@
       setTimeout(() => checkpoint(true), 300);
     }, true);
 
-    document.addEventListener("yt-navigate-finish", checkNavigation);
-    window.addEventListener("popstate", checkNavigation);
-    setInterval(checkNavigation, 2000);
+    if (C.onRouteChanged) C.onRouteChanged(() => checkNavigation());
 
     checkpointTimer = setInterval(() => checkpoint(false), CHECKPOINT_INTERVAL);
     window.addEventListener("pagehide", () => checkpoint(true));

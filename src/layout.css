@@ -27,7 +27,7 @@ html.tabyt-layout-on {
   --tabyt-player-radius: 16px;
   --tabyt-glass:     rgba(255,255,255,0.03);
   --tabyt-glass-border: rgba(255,255,255,0.06);
-  --tabyt-glass-blur: 6px;
+  --tabyt-glass-blur: 0px;
   --tabyt-glass-saturate: 1.06;
   --tabyt-glass-fallback: color-mix(in srgb, var(--tabyt-bg) 70%, transparent);
   --tabyt-dock-bg: color-mix(in srgb, var(--tabyt-bg) 96%, transparent);
@@ -75,17 +75,16 @@ html.tabyt-layout-on.tabyt-still {
 
 /* ─── Shell: lock viewport to avoid double-scrollbar ─────────────────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)),
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)) body,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-app {
+html.tabyt-layout-on:not(.tabyt-fullscreen),
+html.tabyt-layout-on:not(.tabyt-fullscreen) body,
+html.tabyt-layout-on:not(.tabyt-fullscreen) ytd-app {
   overflow: hidden !important;
   overscroll-behavior: none;
 }
 
 /* ─── Watch flex root ─────────────────────────────────────────────────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) {
   height: calc(100vh - var(--tabyt-masthead, 56px)) !important;
   min-height: 0 !important;
   margin-top: 0 !important;
@@ -95,8 +94,7 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
 
 /* ─── Columns: horizontal flex strip ─────────────────────────────────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #columns {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #columns {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
@@ -110,18 +108,15 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
   overflow: hidden !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
   align-self: stretch !important;
   min-height: 0 !important;
 }
 
 /* ─── Primary (left) column ───────────────────────────────────────────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
   display: flex !important;
   flex-direction: column !important;
   flex: 1 1 auto !important;
@@ -157,9 +152,8 @@ html.tabyt-layout-on ytd-watch-flexy #primary-inner {
  * on #player-container-inner adds extra height on top of the box and
  * pushes the control bar over the metadata below.
  */
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player {
-  margin: 0 auto !important;
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player {
+  margin: 0 !important;
   width: var(--tabyt-player-width, 100%) !important;
   height: var(--tabyt-player-height, auto) !important;
   min-width: 0 !important;
@@ -173,22 +167,16 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
   flex: 0 0 auto !important;
   overflow: hidden !important;
   border-radius: var(--tabyt-player-radius, 16px) !important;
-  transform: translateZ(0);
-  box-shadow: 0 28px 70px -28px rgba(0, 0, 0, 0.72) !important;
+  box-shadow: none !important;
 }
 
 /* ─── Player inner chain: fill the definite #player box exactly ──────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container-outer,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container-inner,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) ytd-player,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container-outer,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container-inner,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) ytd-player,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player {
   width: 100% !important;
   height: 100% !important;
   min-width: 0 !important;
@@ -203,48 +191,107 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
 }
 
 /* Keep controls and gradient visible at the bottom of the player */
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player .ytp-chrome-bottom,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player .ytp-gradient-bottom {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player .ytp-chrome-bottom,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player .ytp-gradient-bottom {
   bottom: 0 !important;
   overflow: visible !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) ytd-player,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) .html5-video-player {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #movie_player,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) ytd-player,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) .html5-video-player {
   overflow: hidden !important;
   border-radius: var(--tabyt-player-radius, 16px) !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) .html5-video-container {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container-inner,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #player-container {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) .html5-video-player {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  aspect-ratio: unset !important;
+}
+
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) .html5-video-container {
   position: absolute !important;
   top: 0 !important;
   left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  padding: 0 !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) video.html5-main-video {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) video.html5-main-video {
+  position: absolute !important;
   width: 100% !important;
   height: 100% !important;
   max-width: none !important;
   max-height: none !important;
   left: 0 !important;
   top: 0 !important;
-  object-fit: contain !important;
+  object-fit: cover !important;
+  object-position: center center !important;
   border-radius: var(--tabyt-player-radius, 16px) !important;
 }
 
+/* Poster holds the slot still until the video can play. */
+html.tabyt-layout-on:not(.tabyt-fullscreen) ytd-watch-flexy #tabyt-player-poster {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  border-radius: var(--tabyt-player-radius, 16px) !important;
+  background: #000 !important;
+}
+
+html.tabyt-layout-on:not(.tabyt-fullscreen) ytd-watch-flexy #tabyt-player-poster img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  border-radius: inherit !important;
+}
+
+html.tabyt-layout-on.tabyt-player-poster:not(.tabyt-player-ready):not(.tabyt-fullscreen) ytd-watch-flexy #player video.html5-main-video {
+  opacity: 0 !important;
+}
+
+html.tabyt-layout-on.tabyt-player-ready #tabyt-player-poster {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 160ms var(--tabyt-ease, ease-out) !important;
+}
+
+html.tabyt-layout-on.tabyt-fullscreen #tabyt-player-poster {
+  display: none !important;
+}
+
+/* Hide the native secondary column until the TabYT rail is in place. */
+html.tabyt-layout-on.tabyt-watch-pending:not(.tabyt-rail-ready) ytd-watch-flexy #secondary,
+html.tabyt-layout-on:not(.tabyt-rail-ready) ytd-watch-flexy #secondary {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html.tabyt-layout-on.tabyt-rail-ready ytd-watch-flexy #secondary {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
 /* Metadata stays one compact row under the video. The column does not scroll. */
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #below {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #below {
   position: relative !important;
   top: auto !important;
   flex: 0 0 auto !important;
@@ -253,29 +300,29 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
   padding: 0 !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-watch-metadata,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #above-the-fold {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-watch-metadata,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #above-the-fold {
   margin: 0 !important;
   padding-bottom: 0 !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #title,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary h1.ytd-watch-metadata {
-  margin: 0 0 4px !important;
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #title,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary h1.ytd-watch-metadata {
+  margin: 0 0 8px !important;
   font-size: 16px !important;
-  line-height: 1.3 !important;
+  line-height: 1.35 !important;
 }
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #top-row,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #bottom-row,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-watch-info-text {
+/* Views and date live in the Info hub when that tab is enabled. */
+html.tabyt-layout-on.tabyt-rail-info:not(.tabyt-fullscreen) ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-video-view-count-renderer,
+html.tabyt-layout-on.tabyt-rail-info:not(.tabyt-fullscreen) ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #info-container yt-formatted-string#date,
+html.tabyt-layout-on.tabyt-rail-info:not(.tabyt-fullscreen) ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-watch-info-text {
+  display: none !important;
+}
+
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #top-row,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #bottom-row,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-watch-info-text {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
   padding-top: 0 !important;
@@ -284,14 +331,10 @@ html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
 }
 
 /* Shelves that sit under the title and push the column past the viewport. */
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-merch-shelf-renderer,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-metadata-row-container-renderer,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #ticket-shelf,
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #middle-row {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-merch-shelf-renderer,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary ytd-metadata-row-container-renderer,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #ticket-shelf,
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary #middle-row {
   display: none !important;
 }
 
@@ -301,10 +344,10 @@ html.tabyt-layout-on.tabyt-fullscreen #tabyt-divider,
 html.tabyt-layout-on.tabyt-fullscreen #secondary,
 html.tabyt-layout-on.tabyt-fullscreen #tabyt-ambient,
 html.tabyt-layout-on.tabyt-fullscreen #__tabyt_toast,
-html.tabyt-layout-on:has(:fullscreen) #tabyt-divider,
-html.tabyt-layout-on:has(:fullscreen) #secondary,
-html.tabyt-layout-on:has(:fullscreen) #tabyt-ambient,
-html.tabyt-layout-on:has(:fullscreen) #__tabyt_toast,
+html.tabyt-layout-on.tabyt-fullscreen #tabyt-divider,
+html.tabyt-layout-on.tabyt-fullscreen #secondary,
+html.tabyt-layout-on.tabyt-fullscreen #tabyt-ambient,
+html.tabyt-layout-on.tabyt-fullscreen #__tabyt_toast,
 html.tabyt-layout-on:fullscreen #tabyt-divider,
 html.tabyt-layout-on:fullscreen #secondary,
 html.tabyt-layout-on:fullscreen #tabyt-ambient,
@@ -320,7 +363,7 @@ html.tabyt-layout-on.tabyt-fullscreen,
 html.tabyt-layout-on.tabyt-fullscreen body,
 html.tabyt-layout-on.tabyt-fullscreen ytd-app,
 html.tabyt-layout-on:fullscreen,
-html.tabyt-layout-on:has(:fullscreen) {
+html.tabyt-layout-on.tabyt-fullscreen {
   overflow: visible !important;
 }
 
@@ -328,7 +371,7 @@ html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy,
 html.tabyt-layout-on ytd-watch-flexy[fullscreen],
 html.tabyt-layout-on ytd-watch-flexy:fullscreen,
 html.tabyt-layout-on:fullscreen ytd-watch-flexy,
-html.tabyt-layout-on:has(:fullscreen) ytd-watch-flexy {
+html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy {
   width: 100vw !important;
   height: 100vh !important;
   min-height: 100vh !important;
@@ -344,9 +387,9 @@ html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy #primary-inner,
 html.tabyt-layout-on ytd-watch-flexy[fullscreen] #columns,
 html.tabyt-layout-on ytd-watch-flexy[fullscreen] #primary,
 html.tabyt-layout-on ytd-watch-flexy[fullscreen] #primary-inner,
-html.tabyt-layout-on:has(:fullscreen) ytd-watch-flexy #columns,
-html.tabyt-layout-on:has(:fullscreen) ytd-watch-flexy #primary,
-html.tabyt-layout-on:has(:fullscreen) ytd-watch-flexy #primary-inner {
+html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy #columns,
+html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy #primary,
+html.tabyt-layout-on.tabyt-fullscreen ytd-watch-flexy #primary-inner {
   width: 100% !important;
   height: 100% !important;
   min-height: 100% !important;
@@ -388,7 +431,7 @@ html.tabyt-layout-on ytd-watch-flexy #movie_player:-webkit-full-screen {
 /* Controls pinned at bottom in fullscreen */
 html.tabyt-layout-on.tabyt-fullscreen #movie_player .ytp-chrome-bottom,
 html.tabyt-layout-on ytd-watch-flexy[fullscreen] #movie_player .ytp-chrome-bottom,
-html.tabyt-layout-on:has(:fullscreen) #movie_player .ytp-chrome-bottom,
+html.tabyt-layout-on.tabyt-fullscreen #movie_player .ytp-chrome-bottom,
 html.tabyt-layout-on #movie_player:fullscreen .ytp-chrome-bottom,
 html.tabyt-layout-on #movie_player:-webkit-full-screen .ytp-chrome-bottom {
   width: calc(100% - 24px) !important;
@@ -409,6 +452,7 @@ html.tabyt-layout-on ytd-watch-flexy #player {
 }
 
 html.tabyt-layout-on #tabyt-ambient {
+  display: none !important;
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
@@ -478,28 +522,15 @@ html.tabyt-layout-on #tabyt-ambient::after {
   pointer-events: none;
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-app {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) ytd-app {
   position: relative !important;
   z-index: 1 !important;
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) body,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-app,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #content,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #page-manager,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-watch-flexy,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #columns,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #primary,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #secondary,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #primary-inner,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #secondary-inner,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #below,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #masthead,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-watch-metadata,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #above-the-fold,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-tabbar,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail [data-panel="info"] {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #secondary,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-tabbar,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail [data-panel="info"] {
   background: transparent !important;
   background-color: transparent !important;
 }
@@ -508,15 +539,15 @@ html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen))
  * Ambient: Info description cards use tinted glass. Comment compose/feed
  * zones stay transparent (see comment zone rules below). Tab chrome untouched.
  */
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-card {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-card {
   background: var(--tabyt-surface-glass) !important;
   background-color: var(--tabyt-surface-glass) !important;
   border-color: var(--tabyt-glass-border);
-  backdrop-filter: blur(var(--tabyt-glass-blur, 6px)) saturate(var(--tabyt-glass-saturate, 1.06));
+  backdrop-filter: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tabyt-glass-border) 55%, transparent);
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-link {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-link {
   background: color-mix(in srgb, var(--tabyt-surface-glass) 70%, var(--tabyt-raised)) !important;
   border: 1px solid color-mix(in srgb, var(--tabyt-glass-border) 80%, transparent);
   backdrop-filter: none;
@@ -526,18 +557,18 @@ html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen))
  * Structured rows stay flat inside the single outer .tabyt-info-card — no nested
  * glass shells (that duplicated comment-thread card chrome).
  */
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-structured > *,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-structured ytd-compact-link-renderer,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-structured ytd-macro-markers-list-item-renderer,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-structured ytd-video-description-infocards-section-renderer ytd-button-renderer {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-structured > *,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-structured ytd-compact-link-renderer,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-structured ytd-macro-markers-list-item-renderer,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-structured ytd-video-description-infocards-section-renderer ytd-button-renderer {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none;
 }
 
-html.tabyt-layout-on.tabyt-ambient.tabyt-glass-lite:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-card,
-html.tabyt-layout-on.tabyt-ambient.tabyt-still:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-info-card {
+html.tabyt-layout-on.tabyt-ambient.tabyt-glass-lite:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-card,
+html.tabyt-layout-on.tabyt-ambient.tabyt-still:not(.tabyt-fullscreen) #tabyt-rail .tabyt-info-card {
   backdrop-filter: none;
   background: var(--tabyt-glass-fallback) !important;
   background-color: var(--tabyt-glass-fallback) !important;
@@ -572,9 +603,8 @@ html.tabyt-layout-on ytd-watch-flexy video.html5-main-video {
   z-index: 1 !important;
 }
 
-/* The video keeps its aspect ratio; the ambient canvas fills the leftover. */
 html.tabyt-layout-on.tabyt-ambient ytd-watch-flexy #player video.html5-main-video {
-  object-fit: contain !important;
+  object-fit: cover !important;
   filter: none !important;
   opacity: 1 !important;
 }
@@ -598,8 +628,7 @@ html.tabyt-layout-on ytd-watch-flexy #tabyt-ambient ~ .ytp-caption-window-contai
 
 /* ─── Right rail (tabs). The player column stays on the left. ───────── */
 
-html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+html.tabyt-layout-on:not(.tabyt-fullscreen)  ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
   display: flex !important;
   flex: 0 0 var(--tabyt-side, 420px) !important;
   flex-direction: column !important;
@@ -754,9 +783,10 @@ html.tabyt-layout-on #tabyt-rail .tabyt-tabbar {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 4px;
   margin: 0;
-  padding: 10px 12px 0;
+  padding: 10px 10px 0;
   background: transparent;
   border-bottom: 0;
   position: relative;
@@ -834,7 +864,8 @@ html.tabyt-layout-on #tabyt-rail .tabyt-panel {
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  padding: 12px 12px 20px;
+  padding: 12px 14px 24px;
+  padding-inline-end: 18px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -930,21 +961,53 @@ html.tabyt-layout-on.tabyt-rail-info ytd-watch-flexy #primary ytd-text-inline-ex
   display: none !important;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc {
+html.tabyt-layout-on #tabyt-rail .tabyt-info-hub {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  color: var(--tabyt-muted);
-  font-size: 13px;
-  line-height: 1.6;
+  gap: 14px;
+  min-width: 0;
+  color: var(--tabyt-text);
   overflow-wrap: break-word;
   word-break: normal;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-desc-content {
+html.tabyt-layout-on #tabyt-rail .tabyt-info-stats {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
+  padding: 4px 4px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--tabyt-line);
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-views {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-date {
+  margin: 0;
+  color: var(--tabyt-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-hub a {
+  color: var(--tabyt-cta);
+  text-decoration: none;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-hub a:hover {
+  text-decoration: underline;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-info-card {
@@ -952,11 +1015,11 @@ html.tabyt-layout-on #tabyt-rail .tabyt-info-card {
   z-index: 0;
   isolation: isolate;
   margin: 0;
-  padding: 12px 12px 10px;
+  padding: 14px 14px 16px;
   border: 1px solid var(--tabyt-line);
   border-radius: 12px;
   background: color-mix(in srgb, var(--tabyt-bg) 88%, var(--tabyt-text) 12%);
-  overflow: hidden;
+  overflow: visible;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-info-card.tabyt-skips {
@@ -964,50 +1027,75 @@ html.tabyt-layout-on #tabyt-rail .tabyt-info-card.tabyt-skips {
   padding: 10px 12px;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc,
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc * {
+html.tabyt-layout-on #tabyt-rail .tabyt-info-hub *,
+html.tabyt-layout-on #tabyt-rail .tabyt-desc-text {
   min-width: 0;
   max-width: 100%;
   white-space: normal;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc a {
-  color: var(--tabyt-cta);
-  text-decoration: none;
+html.tabyt-layout-on #tabyt-rail .tabyt-info-body {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  transition: max-height 0.28s ease, mask-image 0.28s ease;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc a:hover {
+html.tabyt-layout-on #tabyt-rail .tabyt-info-body.is-collapsed {
+  max-height: 14em;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 75%, transparent);
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-body.is-expanded {
+  max-height: none;
+  overflow: visible;
+  mask-image: none;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-more {
+  display: inline-flex;
+  margin-top: 10px;
+  margin-bottom: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tabyt-cta);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-info-more:hover {
   text-decoration: underline;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc ytd-text-inline-expander,
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc #description-inline-expander,
 html.tabyt-layout-on #tabyt-rail .tabyt-desc-text {
   display: block;
-  max-width: 100%;
-}
-
-/* Our own description copy — expanded by default, no "more" toggle. */
-html.tabyt-layout-on #tabyt-rail .tabyt-desc-content {
-  position: relative;
-  max-height: none;
-  overflow: hidden;
-}
-
-html.tabyt-layout-on #tabyt-rail .tabyt-desc-text {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
   color: var(--tabyt-text);
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  padding: 2px 4px 0 0;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-desc-text .tabyt-info-link-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+html.tabyt-layout-on #tabyt-rail .tabyt-desc-text .tabyt-info-link {
+  margin: 2px 4px 2px 0;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-desc-text .tabyt-timestamp {
+  display: inline;
+  padding: 0 3px;
+  margin: 0 1px;
+  border-radius: 4px;
+  font-weight: 600;
+  vertical-align: baseline;
+  line-height: inherit;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-info-section + .tabyt-info-section {
@@ -1015,7 +1103,7 @@ html.tabyt-layout-on #tabyt-rail .tabyt-info-section + .tabyt-info-section {
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-info-heading {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   color: var(--tabyt-muted);
   font-size: 11px;
   font-weight: 600;
@@ -1024,7 +1112,7 @@ html.tabyt-layout-on #tabyt-rail .tabyt-info-heading {
   text-transform: uppercase;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-info-desc a {
+html.tabyt-layout-on #tabyt-rail .tabyt-info-hub a {
   overflow-wrap: anywhere;
 }
 
@@ -1203,7 +1291,7 @@ html.tabyt-layout-on #tabyt-rail .tabyt-info-structured ytd-video-description-he
 html.tabyt-layout-on #tabyt-rail .tabyt-chapter-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
 }
 
@@ -1229,7 +1317,13 @@ html.tabyt-layout-on #tabyt-rail .tabyt-chapter {
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-chapter:not(:has(.tabyt-chapter-thumb)) {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-chapter:not(:has(.tabyt-chapter-thumb)) .tabyt-chapter-copy {
+  display: contents;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-chapter:hover,
@@ -1264,6 +1358,10 @@ html.tabyt-layout-on #tabyt-rail .tabyt-chapter-title {
   line-height: 1.35;
   overflow-wrap: break-word;
   word-break: normal;
+}
+
+html.tabyt-layout-on #tabyt-rail img.tabyt-media-stripped {
+  display: none !important;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-desc-image {
@@ -1379,8 +1477,8 @@ html.tabyt-layout-on #tabyt-rail .tabyt-comment-compose-zone {
   flex: 0 0 auto;
   width: 100%;
   box-sizing: border-box;
-  background: var(--tabyt-dock-bg);
-  background-color: var(--tabyt-dock-bg);
+  background: transparent;
+  background-color: transparent;
   backdrop-filter: none;
 }
 
@@ -1403,8 +1501,8 @@ html.tabyt-layout-on #tabyt-rail .tabyt-comment-dock #title,
 html.tabyt-layout-on #tabyt-rail .tabyt-comment-dock #placeholder-area {
   position: static !important;
   top: auto !important;
-  background: var(--tabyt-bg) !important;
-  background-color: var(--tabyt-bg) !important;
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-comment-dock #title {
@@ -1415,60 +1513,52 @@ html.tabyt-layout-on #tabyt-rail .tabyt-comment-dock #simple-box {
   order: 2;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--tabyt-line);
+  border: 1px solid color-mix(in srgb, var(--tabyt-line) 55%, transparent);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--tabyt-bg) 90%, var(--tabyt-text) 10%);
+  background: transparent !important;
 }
 
 /*
  * Ambient: compose and feed zones stay fully transparent so the glow blends
  * through count/sort, composer, and every thread (sticky compose unchanged).
  */
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-compose-zone,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-feed-zone,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-compose-zone,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-feed-zone,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock {
   background: transparent !important;
   background-color: transparent !important;
   backdrop-filter: none;
   box-shadow: none;
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock {
   border-bottom-color: color-mix(in srgb, var(--tabyt-glass-border) 55%, transparent);
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #title,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #placeholder-area,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box ytd-comment-simplebox-renderer,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box #box,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box #creation-input,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box #comment-dialog,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box tp-yt-paper-input-container {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #title,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #placeholder-area,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box ytd-comment-simplebox-renderer,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box #box,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box #creation-input,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box #comment-dialog,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box tp-yt-paper-input-container {
   background: transparent !important;
   background-color: transparent !important;
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #simple-box {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #simple-box {
   border-color: color-mix(in srgb, var(--tabyt-glass-border) 70%, transparent);
   background: transparent !important;
   backdrop-filter: none;
   box-shadow: none;
 }
 
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock #sort-menu tp-yt-paper-button,
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-dock yt-sort-filter-sub-menu-renderer button {
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock #sort-menu tp-yt-paper-button,
+html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen) #tabyt-rail .tabyt-comment-dock yt-sort-filter-sub-menu-renderer button {
   background: transparent !important;
   border: 1px solid color-mix(in srgb, var(--tabyt-glass-border) 75%, transparent);
   backdrop-filter: none;
-}
-
-html.tabyt-layout-on.tabyt-ambient:not(.tabyt-fullscreen):not(:has(:fullscreen)) #tabyt-rail .tabyt-comment-feed-zone ytd-comments#comments #contents > ytd-comment-thread-renderer {
-  background: transparent !important;
-  background-color: transparent !important;
-  border-color: color-mix(in srgb, var(--tabyt-glass-border) 55%, transparent);
-  backdrop-filter: none;
-  box-shadow: none;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-comment-dock #placeholder-area {
@@ -1594,6 +1684,15 @@ html.tabyt-layout-on #tabyt-rail .tabyt-author-meta.tabyt-author-ready {
   border-color: color-mix(in srgb, var(--tabyt-cta) 22%, var(--tabyt-line));
 }
 
+html.tabyt-layout-on #tabyt-rail .tabyt-author-meta.tabyt-author-pending {
+  opacity: 0.7;
+  border-style: dashed;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-author-meta.tabyt-author-unavailable {
+  display: none;
+}
+
 html.tabyt-layout-on #tabyt-rail .tabyt-author-stat {
   display: inline-flex;
   flex-direction: row;
@@ -1629,14 +1728,15 @@ html.tabyt-layout-on #tabyt-rail .tabyt-author-sep {
 
 html.tabyt-layout-on #tabyt-rail ytd-comments#comments #contents > ytd-comment-thread-renderer {
   display: block;
-  margin: 0 0 10px;
-  padding: 12px 12px 10px;
-  border: 1px solid var(--tabyt-line);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tabyt-bg) 90%, var(--tabyt-text) 10%);
+  margin: 0 0 8px;
+  padding: 10px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--tabyt-line) 36%, transparent);
+  border-radius: 10px;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none;
   content-visibility: auto;
   contain-intrinsic-size: auto 140px;
-  contain: layout style paint;
 }
 
 html.tabyt-layout-on #tabyt-rail ytd-comment-replies-renderer ytd-comment-thread-renderer,
@@ -1650,8 +1750,36 @@ html.tabyt-layout-on #tabyt-rail ytd-comment-replies-renderer > ytd-comment-view
 }
 
 html.tabyt-layout-on #tabyt-rail ytd-comment-thread-renderer:has(ytd-pinned-comment-badge-renderer) {
-  border-color: color-mix(in srgb, var(--tabyt-cta) 40%, var(--tabyt-line));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tabyt-cta) 14%, transparent);
+  border-color: color-mix(in srgb, var(--tabyt-cta) 28%, transparent);
+  box-shadow: none;
+}
+
+/*
+ * Video-author comments: YouTube applies --yt-spec-badge-chip-background to
+ * #header-author (not always matchable with :has). layout.js tags
+ * .tabyt-creator-comment; hairline only, no filled chip.
+ */
+html.tabyt-layout-on #tabyt-rail ytd-comment-thread-renderer.tabyt-creator-thread > ytd-comment-view-model.tabyt-creator-comment,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--tabyt-text) 12%, transparent);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+}
+
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment #header,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment #header-author,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment #body,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment #comment-content,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment #author-text,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment ytd-channel-name,
+html.tabyt-layout-on #tabyt-rail ytd-comment-view-model.tabyt-creator-comment yt-formatted-string#author-text {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
 
 html.tabyt-layout-on #tabyt-rail ytd-pinned-comment-badge-renderer {
@@ -1817,24 +1945,30 @@ html.tabyt-layout-on #tabyt-rail .tabyt-desc-chapters {
   font-size: 12px;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-skips {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0 0 14px;
+html.tabyt-layout-on #tabyt-rail .tabyt-info-stack .tabyt-skips {
+  margin: 0;
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-skips-title {
-  margin: 0 0 4px;
+html.tabyt-layout-on #tabyt-rail .tabyt-skips-credit {
+  margin: 0 0 8px;
   color: var(--tabyt-muted);
   font-size: 12px;
+  line-height: 1.4;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-skip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-skip {
   display: flex;
-  gap: 10px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -1848,10 +1982,34 @@ html.tabyt-layout-on #tabyt-rail .tabyt-skip:hover {
   background: var(--tabyt-raised);
 }
 
-html.tabyt-layout-on #tabyt-rail .tabyt-skip span:first-child {
+html.tabyt-layout-on #tabyt-rail .tabyt-skip-time {
   flex: 0 0 auto;
-  color: var(--tabyt-cta);
+  min-width: 5.5rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tabyt-cta) 22%, var(--tabyt-bg));
+  color: var(--tabyt-text);
+  font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-skip-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-transcript-prose {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+html.tabyt-layout-on #movie_player .ytp-progress-bar {
+  position: relative !important;
 }
 
 .tabyt-skip-marks {
@@ -1879,6 +2037,24 @@ html.tabyt-layout-on #tabyt-rail .tabyt-skip span:first-child {
 .tabyt-skip-mark[data-category="filler"] { background: #7300ff; }
 .tabyt-skip-mark[data-category="exclusive_access"] { background: #008a5b; }
 
+.tabyt-chapter-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tabyt-chapter-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  opacity: 0.9;
+}
+
 html.tabyt-layout-on #tabyt-rail .tabyt-empty {
   margin: 12px 0;
   color: var(--tabyt-muted);
@@ -1899,11 +2075,41 @@ html.tabyt-layout-on #tabyt-rail .tabyt-panel[data-panel="other"].is-active #rel
   padding: 4px 4px 8px;
 }
 
+html.tabyt-layout-on #tabyt-rail .tabyt-info-native-mount {
+  min-width: 0;
+  max-width: 100%;
+}
+
 html.tabyt-layout-on #tabyt-rail .tabyt-related-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   padding-bottom: 8px;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-related-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-related-heading {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--tabyt-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+html.tabyt-layout-on #tabyt-rail .tabyt-related-section-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 html.tabyt-layout-on #tabyt-rail .tabyt-related-item {
@@ -1993,6 +2199,55 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
   transform: translateY(10px);
   pointer-events: none;
 }
+
+.tabyt-pc-loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  background: rgba(255, 45, 75, 0.22);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.tabyt-pc-hint {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(12, 12, 16, 0.92);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tabyt-pc-btn.tabyt-pc-active {
+  background: rgba(255, 45, 75, 0.22);
+  color: #fff;
+}
+
+.tabyt-pc-help {
+  position: absolute;
+  right: 12px;
+  bottom: 72px;
+  z-index: 60;
+  max-width: min(320px, 92vw);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(12, 12, 16, 0.94);
+  color: #f2f2f2;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.tabyt-pc-help p { margin: 0 0 6px; }
+.tabyt-pc-help p:last-child { margin-bottom: 0; }
 
 .tabyt-pc-progress {
   position: relative;
@@ -2089,36 +2344,32 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
  * same priority, so the player can never be trapped in a two-column strip.
  */
 @media (min-width: 981px) and (max-width: 1180px) {
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
     max-width: calc(100% - 300px - 10px) !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
     flex-basis: 300px !important;
     width: 300px !important;
   }
 }
 
 @media (max-width: 980px) {
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)),
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)) body,
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen)) ytd-app {
+  html.tabyt-layout-on:not(.tabyt-fullscreen),
+  html.tabyt-layout-on:not(.tabyt-fullscreen) body,
+  html.tabyt-layout-on:not(.tabyt-fullscreen) ytd-app {
     overflow: auto !important;
     overscroll-behavior: auto !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #columns {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #columns {
     display: flex !important;
     flex-direction: column !important;
     flex-wrap: nowrap !important;
@@ -2127,8 +2378,7 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
     overflow: visible !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
     flex: 0 0 auto !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -2137,8 +2387,7 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
     overflow: visible !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
     display: flex !important;
     flex: 0 0 auto !important;
     width: 100% !important;
@@ -2150,13 +2399,11 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
   }
 
   /* Stacked: player first, tabs underneath. */
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
     order: 0 !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
     order: 1 !important;
   }
 
@@ -2176,13 +2423,11 @@ html.tabyt-custom-controls .tabyt-player-controls.tabyt-bar-hidden {
 }
 
 @media (max-width: 640px) {
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #primary {
     padding: 0 0 10px !important;
   }
 
-  html.tabyt-layout-on:not(.tabyt-fullscreen):not(:has(:fullscreen))
-    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
+  html.tabyt-layout-on:not(.tabyt-fullscreen)    ytd-watch-flexy:not([fullscreen]):not(:fullscreen) #secondary {
     height: 60vh !important;
   }
 

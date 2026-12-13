@@ -2,8 +2,8 @@
 (function () {
   "use strict";
 
-  const ext = globalThis.browser || globalThis.chrome;
   const core = globalThis.TabYTCore;
+  const ext = core && core.extensionApi ? core.extensionApi() : globalThis.browser || globalThis.chrome;
   const ICONS = {
     play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
     playCircle: '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/>',
@@ -114,6 +114,7 @@
   }
 
   function clamp(value, min, max) {
+    if (core && core.clamp) return core.clamp(value, min, max);
     return Math.min(max, Math.max(min, Number(value) || 0));
   }
 

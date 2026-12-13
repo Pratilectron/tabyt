@@ -7,11 +7,22 @@
  * Skip segments is turned off.
  */
 (() => {
+  const MODULE = "sponsor";
   if (window.__tabytSponsorLoaded) return;
-  window.__tabytSponsorLoaded = true;
 
-  const SETTINGS_KEY = "tabyt:settings";
-  const api = globalThis.browser || globalThis.chrome;
+  const bootApi = window.TabYTBoot;
+  const C = window.TabYTCore;
+  if (!C || typeof C.SETTINGS_KEY !== "string") {
+    const reason = "TabYTCore not ready — load lib/core.js before sponsor.js";
+    if (bootApi) bootApi.message(MODULE, "FAIL", reason);
+    else console.error("[TabYT boot] sponsor FAIL:", reason);
+    return;
+  }
+  const SETTINGS_KEY = C.SETTINGS_KEY;
+  const api = C.extensionApi ? C.extensionApi() : globalThis.browser || globalThis.chrome;
+
+  try {
+  window.__tabytSponsorLoaded = true;
   const cache = new Map();
   let enabled = true;
   let ticket = 0;
@@ -77,6 +88,21 @@
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 4);
   }
 
+  /*
+   * SponsorBlock must be fetched from the background worker. A content-script
+   * fetch runs in the page frame and is blocked as a cross-origin load.
+   */
+  async function loadSkipRows(prefix) {
+    if (!C.extensionAlive(api) || !api.runtime.sendMessage) return [];
+    try {
+      const reply = await api.runtime.sendMessage({ type: "SPONSOR_SKIP_SEGMENTS", prefix });
+      if (reply && reply.ok) return Array.isArray(reply.rows) ? reply.rows : [];
+    } catch (_error) {
+      /* Service worker asleep, extension reloaded, or context invalidated. */
+    }
+    return [];
+  }
+
   async function refresh() {
     const id = videoId();
     const mine = ++ticket;
@@ -91,14 +117,10 @@
     try {
       const prefix = await hashPrefix(id);
       if (mine !== ticket) return;
-      const response = await fetch("https://sponsor.ajay.app/api/skipSegments/" + prefix);
+      const rows = await loadSkipRows(prefix);
       if (mine !== ticket) return;
-      let segments = [];
-      if (response.ok) {
-        const rows = await response.json();
-        const match = Array.isArray(rows) ? rows.find((item) => item && item.videoID === id) : null;
-        segments = normalize(match && match.segments);
-      }
+      const match = rows.find((item) => item && item.videoID === id);
+      const segments = normalize(match && match.segments);
       if (cache.size > 40) cache.delete(cache.keys().next().value);
       cache.set(id, segments);
       publish(id, segments);
@@ -114,7 +136,7 @@
 
   function loadSetting() {
     try {
-      if (!api || !api.storage || !api.storage.local) {
+      if (!C.extensionAlive(api) || !api.storage || !api.storage.local) {
         refresh();
         return;
       }
@@ -131,14 +153,29 @@
     }
   }
 
-  document.addEventListener("yt-navigate-finish", () => refresh());
-  if (api && api.storage && api.storage.onChanged) {
-    api.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local" || !changes[SETTINGS_KEY]) return;
-      readEnabled(changes[SETTINGS_KEY].newValue);
-      if (!enabled) cache.clear();
+  if (C.onRouteChanged) {
+    C.onRouteChanged(() => {
+      if (!C.extensionAlive(api)) return;
       refresh();
     });
   }
+  if (api && api.storage && api.storage.onChanged) {
+    try {
+      api.storage.onChanged.addListener((changes, area) => {
+        if (!C.extensionAlive(api)) return;
+        if (area !== "local" || !changes[SETTINGS_KEY]) return;
+        readEnabled(changes[SETTINGS_KEY].newValue);
+        if (!enabled) cache.clear();
+        refresh();
+      });
+    } catch (_error) { /* Extension context invalidated. */ }
+  }
   loadSetting();
+  if (bootApi) bootApi.message(MODULE, "OK");
+  } catch (error) {
+    window.__tabytSponsorLoaded = false;
+    const text = error && error.message ? error.message : String(error);
+    if (bootApi) bootApi.message(MODULE, "FAIL", text);
+    else console.error("[TabYT boot] sponsor FAIL:", text);
+  }
 })();

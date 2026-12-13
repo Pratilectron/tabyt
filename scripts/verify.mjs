@@ -92,7 +92,7 @@ function verifyManifest(dir, browser) {
   }
 
   const permissions = manifest.permissions || [];
-  for (const required of ["storage", "alarms", "notifications", "scripting"]) {
+  for (const required of ["storage", "alarms", "notifications", "scripting", "webNavigation"]) {
     if (!permissions.includes(required)) fail(`${browser}: missing permission ${required}`);
   }
   if ((manifest.optional_permissions || []).includes("processes")) {
@@ -167,21 +167,34 @@ for (const file of jsFiles) {
   if (/new\s+Function\s*\(/.test(text)) fail(`${relative(root, file)} uses new Function()`);
   const rel = relative(root, file).replace(/\\/g, "/");
   const sponsorFile = rel === "src/sponsor.js";
+  const backgroundFile = rel === "src/background.js";
   const authorsFile = rel === "src/authors.js";
   const fetches = /\bfetch\s*\(/.test(text);
-  if (/XMLHttpRequest/.test(text) || (fetches && !sponsorFile && !authorsFile)) {
+  if (/XMLHttpRequest/.test(text) || (fetches && !sponsorFile && !authorsFile && !backgroundFile)) {
     fail(`${rel} performs a network request`);
   }
   if (sponsorFile) {
-    const urls = text.match(/https?:\/\/[^"'`\s)]+/g) || [];
-    if (!urls.length || urls.some((url) => !url.startsWith("https://sponsor.ajay.app/"))) {
-      fail("src/sponsor.js may only request https://sponsor.ajay.app/");
+    if (/\bfetch\s*\(/.test(text)) {
+      fail("src/sponsor.js must route SponsorBlock through the background worker");
+    }
+    if (!/SPONSOR_SKIP_SEGMENTS/.test(text)) {
+      fail("src/sponsor.js must use SPONSOR_SKIP_SEGMENTS");
     }
   }
+  if (backgroundFile && fetches) {
+  const fetchUrls = [...text.matchAll(/fetch\s*\(\s*["'](https?:\/\/[^"']+)/g)].map((m) => m[1]);
+  for (const url of fetchUrls) {
+    if (url.startsWith("https://sponsor.ajay.app/")) continue;
+    if (url.startsWith("https://www.youtube.com/")) continue;
+    fail("src/background.js may only fetch https://sponsor.ajay.app/ or https://www.youtube.com/");
+  }
+  }
   if (authorsFile) {
-    const urls = text.match(/https?:\/\/[^"'`\s)]+/g) || [];
-    if (!urls.length || urls.some((url) => !url.startsWith("https://www.youtube.com/"))) {
-      fail("src/authors.js may only request https://www.youtube.com/");
+    if (/\bfetch\s*\(/.test(text)) {
+      fail("src/authors.js must route channel stats through the background worker");
+    }
+    if (!/CHANNEL_STATS/.test(text)) {
+      fail("src/authors.js must use CHANNEL_STATS");
     }
   }
 }

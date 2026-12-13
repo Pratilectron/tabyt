@@ -1,6 +1,6 @@
 {
   "name": "tabyt",
-  "version": "1.0.56",
+  "version": "1.0.84",
   "private": true,
   "description": "TabYT — a local-only YouTube tab memory manager for Chrome and Firefox.",
   "license": "MIT",

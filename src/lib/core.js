@@ -7,12 +7,47 @@
   var api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
   root.TabYTCore = api;
+  root.TabYTBoot = api.boot;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  var VERSION = "1.0.56";
+  var VERSION = "1.0.84";
+  var SETTINGS_KEY = "tabyt:settings";
+  var ROUTE_CHANGED = "ROUTE_CHANGED";
   var HISTORY_MAX_SAMPLES = 1500;
   var RESUME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function extensionApi() {
+    if (typeof globalThis === "undefined") return null;
+    return globalThis.browser || globalThis.chrome || null;
+  }
+
+  function extensionAlive(ext) {
+    var runtime = ext || extensionApi();
+    try {
+      return Boolean(runtime && runtime.runtime && runtime.runtime.id);
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function onRouteChanged(handler) {
+    var ext = extensionApi();
+    if (!ext || !ext.runtime || !ext.runtime.onMessage || typeof handler !== "function") {
+      return function () {};
+    }
+    var listener = function (message) {
+      if (message && message.type === ROUTE_CHANGED) handler(message);
+    };
+    ext.runtime.onMessage.addListener(listener);
+    return function () {
+      try {
+        ext.runtime.onMessage.removeListener(listener);
+      } catch (_error) {
+        /* Extension context gone. */
+      }
+    };
+  }
 
   var DEFAULT_SETTINGS = Object.freeze({
     autoClose: false,
@@ -49,7 +84,10 @@
     layoutRadius: 16,
     layoutMotion: true,
     layoutStartTab: "info",
-    customControls: true
+    customControls: true,
+    playerAutoSkip: false,
+    playerRememberPlayback: true,
+    playerKeyboard: true
   });
 
   var SETTING_SPECS = {
@@ -87,7 +125,10 @@
     layoutRadius: { type: "number", min: 0, max: 28 },
     layoutMotion: { type: "boolean" },
     layoutStartTab: { type: "enum", values: ["info", "comments", "other", "related", "live"] },
-    customControls: { type: "boolean" }
+    customControls: { type: "boolean" },
+    playerAutoSkip: { type: "boolean" },
+    playerRememberPlayback: { type: "boolean" },
+    playerKeyboard: { type: "boolean" }
   };
 
   function clamp(value, min, max) {
@@ -147,6 +188,16 @@
         host === "m.youtube.com" ||
         host === "music.youtube.com" ||
         host === "youtu.be";
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function isWatchUrl(url) {
+    if (!isYouTubeUrl(url)) return false;
+    try {
+      var path = new URL(url).pathname;
+      return path === "/watch" || path === "/live" || path.indexOf("/live/") === 0;
     } catch (_error) {
       return false;
     }
@@ -615,14 +666,24 @@
     if (headerAt >= 0) {
       var slice = text.slice(headerAt, headerAt + 12000);
       var rowAt = slice.indexOf('"metadataRows":[');
-      var rows = rowAt >= 0 ? slice.slice(rowAt, rowAt + 2500) : "";
-      var partRe = /"content":"((?:\\.|[^"\\])*)"/g;
+      var rows = rowAt >= 0 ? slice.slice(rowAt, rowAt + 4500) : "";
+      var partRe = /"(?:content|simpleText)":"((?:\\.|[^"\\])*)"/g;
       var part;
       while ((part = partRe.exec(rows))) {
         var line = jsonText(part[1]).replace(/\u00a0/g, " ").trim();
         if (!line || line.charAt(0) === "@") continue;
         if (!subs && /subscriber|مشترك/i.test(line)) subs = compactCount(line);
         else if (!videos && /video|فيديو/i.test(line)) videos = compactCount(line);
+      }
+      if (!subs || !videos) {
+        var nestedRe = /"text":\{"content":"((?:\\.|[^"\\])*)"/g;
+        var nested;
+        while ((nested = nestedRe.exec(rows))) {
+          var nestedLine = jsonText(nested[1]).replace(/\u00a0/g, " ").trim();
+          if (!nestedLine || nestedLine.charAt(0) === "@") continue;
+          if (!subs && /subscriber|مشترك/i.test(nestedLine)) subs = compactCount(nestedLine);
+          else if (!videos && /video|فيديو/i.test(nestedLine)) videos = compactCount(nestedLine);
+        }
       }
     }
     if (!subs) {
@@ -638,17 +699,79 @@
     return { name: name, subs: subs, videos: videos };
   }
 
+  function formatViewCount(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n < 0) return "";
+    try {
+      return n.toLocaleString("en-US") + " views";
+    } catch (_error) {
+      return String(Math.round(n)) + " views";
+    }
+  }
+
+  function publishDateLabel(player, data) {
+    var micro = data && data.microformat && data.microformat.playerMicroformatRenderer;
+    if (!micro && player && player.microformat) {
+      micro = player.microformat.playerMicroformatRenderer;
+    }
+    if (!micro) return "";
+    var raw = micro.publishDate || micro.uploadDate || "";
+    if (typeof raw !== "string" || raw.length < 4) return "";
+    try {
+      var date = new Date(raw);
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleDateString(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric"
+        });
+      }
+    } catch (_error2) { /* fall through */ }
+    return raw.slice(0, 10);
+  }
+
+  function pickCaptionUrl(player) {
+    var cap = player && player.captions && player.captions.playerCaptionsTracklistRenderer;
+    var tracks = cap && cap.captionTracks;
+    if (!Array.isArray(tracks) || !tracks.length) return "";
+    var pick = null;
+    for (var i = 0; i < tracks.length; i += 1) {
+      var row = tracks[i];
+      if (row && row.languageCode === "en") { pick = row; break; }
+    }
+    if (!pick) {
+      for (var j = 0; j < tracks.length; j += 1) {
+        if (tracks[j] && tracks[j].kind === "asr") { pick = tracks[j]; break; }
+      }
+    }
+    if (!pick) pick = tracks[0];
+    var url = pick && typeof pick.baseUrl === "string" ? pick.baseUrl : "";
+    return url.length > 2048 ? url.slice(0, 2048) : url;
+  }
+
   function extractWatchMeta(player, data) {
     var details = player && player.videoDetails;
     var description = details && typeof details.shortDescription === "string" ? details.shortDescription : "";
+    var title = details && typeof details.title === "string" ? details.title : "";
     var videoId = details && typeof details.videoId === "string" ? details.videoId : "";
+    var viewCount = details && details.viewCount != null ? formatViewCount(details.viewCount) : "";
+    var publishedAt = publishDateLabel(player, data);
+    var captionUrl = pickCaptionUrl(player);
     var chapters = [];
     var seen = new Set();
     chaptersFromPanels(data && data.engagementPanels, chapters, seen);
     chaptersFromPanels(player && player.engagementPanels, chapters, seen);
     if (!chapters.length) chaptersFromMarkers(player, chapters, seen);
     chapters.sort(function (a, b) { return a.seconds - b.seconds; });
-    return { videoId: videoId, description: description, chapters: chapters };
+    return {
+      videoId: videoId,
+      title: title,
+      description: description,
+      viewCount: viewCount,
+      publishedAt: publishedAt,
+      captionUrl: captionUrl,
+      chapters: chapters
+    };
   }
 
   function reasonLabel(reason) {
@@ -751,8 +874,79 @@
     }
   }
 
+  function bootMessage(module, phase, detail) {
+    var line = "[TabYT boot] " + module + " " + phase;
+    if (detail) line += ": " + detail;
+    if (phase === "FAIL") console.error(line);
+    else console.warn(line);
+  }
+
+  function requireCore(module) {
+    var coreRef = typeof globalThis !== "undefined" ? globalThis.TabYTCore : null;
+    if (!coreRef || typeof coreRef.VERSION !== "string") {
+      throw new Error(module + " needs TabYTCore — load lib/core.js before this script");
+    }
+    return coreRef;
+  }
+
+  function runModule(module, fn) {
+    try {
+      var result = typeof fn === "function" ? fn() : undefined;
+      bootMessage(module, "OK");
+      return { ok: true, result: result };
+    } catch (error) {
+      var text = error && error.message ? error.message : String(error);
+      bootMessage(module, "FAIL", text);
+      return { ok: false, error: error };
+    }
+  }
+
+  function selfTest(scope) {
+    var watch = scope === "watch";
+    var checks = [
+      ["core", function () { return Boolean(globalThis.TabYTCore && globalThis.TabYTCore.VERSION); }],
+      ["dom", function () { return Boolean(globalThis.TabYTDom && globalThis.TabYTDom.queryDeep); }]
+    ];
+    if (watch) {
+      checks.push(["player", function () { return Boolean(globalThis.TabYTPlayer); }]);
+      checks.push(["layout", function () {
+        return Boolean(globalThis.TabYTLayout && typeof globalThis.TabYTLayout.boot === "function");
+      }]);
+      checks.push(["authors", function () { return Boolean(globalThis.__tabytAuthorsLoaded); }]);
+      checks.push(["sponsor", function () { return Boolean(globalThis.__tabytSponsorLoaded); }]);
+      checks.push(["layout-active", function () { return Boolean(globalThis.__tabytLayoutLoaded); }]);
+    }
+    var failed = [];
+    checks.forEach(function (pair) {
+      try {
+        if (!pair[1]()) failed.push(pair[0]);
+      } catch (_error) {
+        failed.push(pair[0]);
+      }
+    });
+    if (failed.length) {
+      bootMessage("self-test", "FAIL", (watch ? "watch" : "base") + " missing " + failed.join(", "));
+    } else {
+      bootMessage("self-test", "OK", watch ? "watch stack" : "base stack");
+    }
+    return failed;
+  }
+
+  var boot = {
+    message: bootMessage,
+    requireCore: requireCore,
+    runModule: runModule,
+    selfTest: selfTest
+  };
+
   return {
     VERSION: VERSION,
+    boot: boot,
+    SETTINGS_KEY: SETTINGS_KEY,
+    ROUTE_CHANGED: ROUTE_CHANGED,
+    extensionApi: extensionApi,
+    extensionAlive: extensionAlive,
+    onRouteChanged: onRouteChanged,
     readEarlySettings: readEarlySettings,
     writeEarlySettings: writeEarlySettings,
     applyEarlyClasses: applyEarlyClasses,
@@ -764,6 +958,7 @@
     applySettings: applySettings,
     normalizeSettings: normalizeSettings,
     isYouTubeUrl: isYouTubeUrl,
+    isWatchUrl: isWatchUrl,
     parseVideoId: parseVideoId,
     watchUrl: watchUrl,
     thumbnailUrl: thumbnailUrl,
